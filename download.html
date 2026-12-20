@@ -59,7 +59,7 @@
     <div>
       <h1>下载春城寻境 AR</h1>
       <p class="sub">按你的设备，一步一步装好</p>
-      <span class="badge">v1.9.4 · 安装后可离线使用</span>
+      <span class="badge">v1.9.5 · 安装后可离线使用</span>
     </div>
   </div>
 
@@ -114,7 +114,7 @@ const OS = {
 
 const view = document.getElementById('view')
 const hint = document.createElement('p')
-let os = null, i = 0
+let os = null, i = 0, jumped = false
 let deferred = null
 
 const ua = navigator.userAgent
@@ -124,7 +124,14 @@ const detect = /Android/i.test(ua) ? 'android'
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 const isSafari = /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|MicroMessenger|QQ\//.test(ua)
 
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; if (os) render() })
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault()
+  deferred = e
+  if (!os) return
+  const idx = startIndex(os)
+  if (idx > 0 && i < idx) { i = idx; jumped = true }
+  render()
+})
 addEventListener('appinstalled', () => { done() })
 
 function downloadLnk () {
@@ -179,7 +186,7 @@ function select () {
           <small>${v.tag}</small>
         </button>`).join('')}
     </div>`
-  view.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { os = b.dataset.os; i = 0; render() })
+  view.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { os = b.dataset.os; i = startIndex(os); jumped = i > 0; render() })
 }
 
 const WHERE = {
@@ -195,6 +202,15 @@ const ALT = {
   mac: 'Safari 里没有安装项时，用菜单栏「文件」→「添加到程序坞」；Chrome 则是「⋮」→「投放、保存和分享」→「安装页面为应用」。'
 }
 
+function startIndex (k) {
+  if (k === 'ios') return isSafari ? 1 : 0
+  if (deferred) {
+    const idx = OS[k].steps.findIndex(s => s.act === 'install')
+    if (idx > 0) return idx
+  }
+  return 0
+}
+
 function guide () {
   const conf = OS[os]
   const s = conf.steps[i]
@@ -206,6 +222,7 @@ function guide () {
   view.innerHTML = `
     ${bar(pct)}
     <p class="stepno">第 2 步 / 共 3 步 · ${conf.label}安装 · 第 ${i + 1} / ${conf.steps.length} 小步</p>
+    ${jumped && i === startIndex(os) ? `<p class="stepno" style="color:#12695c;font-weight:600">已检测到${os === 'ios' ? ' Safari' : '可安装的浏览器'}，已跳过前面步骤，直接到这里</p>` : ''}
     <div class="card">
       <h2>${title}</h2>
       <span class="where">操作位置：${safariOk ? '无需操作' : WHERE[os][i]}</span>
