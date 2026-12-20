@@ -42,8 +42,9 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;ref
 addEventListener('appinstalled',()=>{installEvent=null;refreshInstall();toast('已添加到桌面，可全屏离线使用')})
 function refreshInstall(){const el=$('#install-row');if(el)el.outerHTML=installRow()}
 function installRow(){
-  if(standalone())return '<div class="install-row" id="install-row">'+icon('CircleCheck',18)+'已添加到桌面 · 全屏与离线可用</div>'
-  return row('install','添加到桌面',isIOS()?'加到主屏幕，全屏离线使用':'一次安装，断网也能打开',tile('Download'))
+  const dl=row('download','下载 App','安卓 · iOS · Windows 安装包与说明',tile('Download'))
+  if(standalone())return '<div class="install-row" id="install-row">'+icon('CircleCheck',18)+'已添加到桌面 · 全屏与离线可用</div>'+dl
+  return row('install','添加到桌面',isIOS()?'加到主屏幕，全屏离线使用':'一次安装，断网也能打开',tile('Download'))+dl
 }
 const initialCam=()=>({x:0,y:0,z:1})
 const inMap=()=>['city','focus','park'].includes(R.type)
@@ -685,12 +686,23 @@ function arSpeech(){
   const [q,ans]=science()
   return `${s.name}，${month}月，${a.title}。${a.copy}${q}。${ans}`
 }
+try{speechSynthesis?.getVoices()}catch{}
+speechSynthesis?.addEventListener?.('voiceschanged',()=>{try{speechSynthesis.getVoices()}catch{}})
+function softVoice(){
+  const list=speechSynthesis.getVoices()||[]
+  const zh=list.filter(v=>/zh|cmn/i.test(v.lang||''))
+  const prefer=['xiaoxiao','xiaoyi','xiaomo','xiaohan','yaoyao','huihui','tingting','tian','mei-jia','sin-ji','lili','female','女']
+  const hit=zh.find(v=>prefer.some(k=>(v.name||'').toLowerCase().includes(k)))
+  return hit||zh.find(v=>/female|女/i.test(v.name||''))||zh[0]||null
+}
 function speakAr(){
   if(!R.ar)return
   if(speaking){stopSpeak();refreshAr();return}
   if(!('speechSynthesis' in window)){toast('当前浏览器不支持语音朗读');return}
   const u=new SpeechSynthesisUtterance(arSpeech())
-  u.lang='zh-CN';u.rate=.95;u.pitch=1
+  u.lang='zh-CN';u.rate=.86;u.pitch=1.05;u.volume=.92
+  const v=softVoice()
+  if(v)u.voice=v
   u.onend=()=>{if(speaking===u){speaking=null;refreshAr()}}
   u.onerror=()=>{if(speaking===u){speaking=null;refreshAr()}}
   try{
@@ -1355,6 +1367,7 @@ function act(key){
       dismiss();break
     case 'ar-open-site':{const id=R.ar;closeAr();go('detail',{id});break}
     case 'install':installApp();break
+    case 'download':location.href='./download.html';break
     case 'sync':go('sync');break
     case 'copy-code':copySyncCode();break
     case 'paste-code':openModal('sync-paste');break
