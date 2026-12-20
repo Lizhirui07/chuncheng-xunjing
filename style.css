@@ -45,10 +45,10 @@ small,.note{font-size:13px;color:var(--muted);font-weight:400}
 .map:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#fffcf7ba 0%,#fffcf700 17%,transparent 91%,#fffdf442);pointer-events:none}
 .world{will-change:transform}
 .world.ease{transition:transform .45s cubic-bezier(.18,.75,.27,1)}
-.terrain{pointer-events:none;filter:saturate(.88)}
+.terrain{pointer-events:none}
 .map.park .plane{background:#e7ece1}
 .map.park .world{left:0;right:0;top:calc(50% - 37.5vw);bottom:auto;height:auto;aspect-ratio:4/3;transform-origin:center center}
-.map.park .terrain{filter:saturate(1.02);object-fit:cover}
+.map.park .terrain{object-fit:cover}
 .tint{pointer-events:none;mix-blend-mode:soft-light;opacity:.32}
 [data-season="0"] .tint{background:#f8c5bc}
 [data-season="1"] .tint{background:#45e4b7}
@@ -278,7 +278,7 @@ nav button.active:nth-child(2) svg path:first-child{stroke:#fffcf7;fill:none;pai
  .tools{gap:6px}
 }
 /* 弹层、列表、二级页面 */
-.veil{position:fixed;inset:0;z-index:20;background:#0c302d5e;backdrop-filter:blur(2px)}
+.veil{position:fixed;inset:0;z-index:20;background:#0c302d5e}
 .sheet{position:fixed;z-index:21;top:50%;left:50%;transform:translate(-50%,-50%);max-height:87dvh;width:min(94%,460px);background:var(--paper);border-radius:26px;box-shadow:0 16px 70px #102d3845;display:flex;flex-direction:column;overflow:hidden}
 .sheet header,.page-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 4px 23px}
 .sheet-body{padding:2px 23px 24px;overflow:auto;overscroll-behavior:contain}
@@ -479,7 +479,7 @@ button,a,summary,label{touch-action:manipulation}
 .ar.no-cam{background:url(./atlas.webp) center/cover}
 .ar.no-cam:before{content:'';position:absolute;inset:0;background:linear-gradient(#0a201ecc,#0a201e88 45%,#0a201ef2)}
 .ar-head{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;z-index:7;display:flex;align-items:center;gap:10px}
-.ar-head>div{flex:1;background:#0b201ecf;border-radius:16px;padding:6px 14px;backdrop-filter:blur(6px)}
+.ar-head>div{flex:1;background:#0b201ecf;border-radius:16px;padding:6px 14px}
 .ar-head strong{display:block;font-size:16px;line-height:1.35}
 .ar-head small{color:#a9cabf;font-size:12px}
 .ar-head .round{background:#0b201ecf;color:#fff;border:1px solid #ffffff26;box-shadow:none}
@@ -597,7 +597,7 @@ button,a,summary,label{touch-action:manipulation}
 #ar-layer{position:absolute;left:0;right:0;bottom:0;z-index:8;padding:0 12px calc(12px + env(safe-area-inset-bottom));display:none}
 #ar-layer.on{display:block;animation:rise .34s cubic-bezier(.2,.8,.3,1)}
 @keyframes rise{from{opacity:0;transform:translateY(26px)}}
-.ar-card{background:#fffdf6f7;color:var(--ink);border-radius:24px;padding:14px 16px 16px;box-shadow:0 14px 44px #061a1833;backdrop-filter:blur(10px)}
+.ar-card{background:#fffdf6f7;color:var(--ink);border-radius:24px;padding:14px 16px 16px;box-shadow:0 14px 44px #061a1833}
 .ar-pin{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#0f5347;background:#e4f3e7;border-radius:14px;padding:4px 11px;margin-bottom:10px}
 .ar-pin i{width:8px;height:8px;border-radius:50%;background:#2f9e6b;box-shadow:0 0 0 4px #2f9e6b33;animation:ping 1.9s infinite}
 @keyframes ping{50%{box-shadow:0 0 0 10px #2f9e6b00}}
@@ -629,3 +629,8 @@ button,a,summary,label{touch-action:manipulation}
  .ar-card{width:min(94%,520px);margin:0 auto}
  .ar-foot{width:min(94%,520px);left:50%;transform:translateX(-50%)}
 }
+
+/* 免扫码进入 AR 科普 */
+.ar-direct{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin-bottom:10px;padding:12px 14px;border-radius:18px;background:#fffdf6e0;box-shadow:0 6px 18px #12281f26}
+.ar-direct small{color:#5a6f66;line-height:1.5;font-size:13px}
+.ar-direct .primary{width:100%;justify-content:center}
