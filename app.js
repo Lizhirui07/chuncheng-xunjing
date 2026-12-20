@@ -27,8 +27,6 @@ const storageKey='chuncheng.web.demo.v1'
 const load=key=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
 let account=load(storageKey+'.session')||uid()
 let db={...Trip.defaults(),...load(storageKey+'.'+account)}
-if(!Array.isArray(db.friends))db.friends=[]
-if(!Array.isArray(db.posts))db.posts=[]
 let R={type:'city',cam:{x:0,y:0,z:1}},stack=[],modal=null,month=localMonth(),timer=null,paused=false,toastTimer,loc=null,stream=null,scanSeq=0
 const save=()=>{try{localStorage.setItem(storageKey+'.session',JSON.stringify(account));localStorage.setItem(storageKey+'.'+account,JSON.stringify(db));return true}catch{toast('本机存储空间不足，请减少图片后重试');return false}}
 const chosen=()=>site(R.id),current=(s=chosen(),m=month)=>s.landscape[m-1]
@@ -119,9 +117,8 @@ addEventListener('popstate',()=>{
 addEventListener('keydown',e=>{if(e.key==='Escape')pop()})
 
 function footer(){
-  const my=['me','achievements','footprints','favorites','album','support','settings','routes','feedback','profile','achievement','entry','sync','friends','friend'].includes(R.type)
+  const my=['me','achievements','footprints','favorites','album','support','settings','routes','feedback','profile','achievement','entry','sync'].includes(R.type)
   return `<nav aria-label="底部导航">
-  ${btn('feed',icon('Compass',24)+'广场',R.type==='feed'||R.type==='post'?'active':'')}
   ${btn('mark',icon('MapPinPlus',23)+'标记',R.type==='mark'?'active':'')}
   ${btn('home',icon('House',24)+'主页',inMap()?'active':'')}
   ${btn('me',icon('UserRound',23)+'我的',my?'active':'')}
@@ -167,7 +164,7 @@ function render(){
   document.body.classList.toggle('smallmap',narrow())
   const type=R.type
   $('#app').className='view-'+type
-  $('#app').innerHTML=inMap()?mapPage()+timeline()+footer():type==='immerse'?immersive()+timeline():type==='detail'?details():type==='scan'?scanPage():type==='feed'?feedPage()+footer():type==='post'?postPage():personal()+footer()
+  $('#app').innerHTML=inMap()?mapPage()+timeline()+footer():type==='immerse'?immersive()+timeline():type==='detail'?details():type==='scan'?scanPage():personal()+footer()
   if(inMap())moveCamera(false)
   if(R.scroll&&$('.scroll'))$('.scroll').scrollTop=R.scroll
   paintModal()
@@ -434,26 +431,11 @@ function paintModal(){
     case 'draft':title='有一条未完成的标记';body='<p>'+stamp(db.draft.lockedAt)+' · '+html(db.draft.text.slice(0,45)||'图片标记')+'</p><div class="actions">'+secondary('new-mark','新建并替换')+primary('resume','继续编辑')+'</div>';break
     case 'delete':title='删除这条足迹？';body='<p>删除后将从地图和列表中移除，打卡与收藏不变。</p><div class="actions">'+secondary('back','取消')+primary('delete-entry','确认删除')+'</div>';break
     case 'logout':title='结束本机访客会话？';body='<p>没有接入账号服务。退出后将以新访客开始，无法找回本机访客的收藏、进度与足迹。</p><div class="actions">'+secondary('back','取消')+primary('logout-yes','确认退出')+'</div>';break
-    case 'compose':title='发布足迹';body=`<div class="compose">
-      <label>景点<select id="post-site">${sites.map(s=>`<option value="${s.id}"${s.id===(R.postSite||'C01')?' selected':''}>${s.name}</option>`).join('')}</select></label>
-      <label>月份<select id="post-month">${months.map(m=>`<option value="${m}"${m===month?' selected':''}>${m}月 · ${seasons[season(m)]}</option>`).join('')}</select></label>
-      <label>照片<input hidden type="file" id="post-photo" accept="image/*"><button type="button" class="secondary" data-act="pick-photo">${icon('Camera',18)}从相册选择</button><small id="photo-note">${R.postPhoto?'已选择照片，发布时压缩保存':'不选则自动使用该月景观图'}</small></label>
-      <label>想说的话<textarea id="post-text" maxlength="160" placeholder="这一刻看到的、听到的…">${html(R.postText||'')}</textarea></label>
-      <label>谁可以看<select id="post-vis">
-        <option value="all"${(db.lastVis||'all')==='all'?' selected':''}>所有人可见 · 用这个软件的人都能看到</option>
-        <option value="me"${(db.lastVis||'all')==='me'?' selected':''}>仅自己可见 · 只保存在本机</option>
-      </select></label>
-      ${primary('publish','发布足迹','Check')}
-    </div>`;break
     case 'ar-guide':title='AR 讲解怎么用';body=`<div class="ar-guide-steps">
       <div class="ar-guide-step">${shotFor(site('C01'),'ar-guide-pic')}<div><b>① 对准识别</b><p>对着景点二维码，或点下方示例，相机画面里会浮出这个景点的实景照片。</p></div></div>
       <div class="ar-guide-step">${shotFor(site('C04'),'ar-guide-pic')}<div><b>② 点光点听讲解</b><p>画面上的三个光点对应园内三处，点开就是该处的照片、文字和语音。</p></div></div>
       <div class="ar-guide-step">${shotFor(site('C12'),'ar-guide-pic')}<div><b>③ 换照片与合影</b><p>底部可在多张实景照片之间切换，也能把相机画面与照片合成一张 AR 合影。</p></div></div>
       </div>${primary('ar-guide-ok','开始体验')}`;break
-    case 'friend-add':title='添加好友';body=`<p>粘贴对方给你的好友码（以 CXF1- 开头）；也可以直接输入昵称，先记下这位好友。</p>
-      <textarea id="friend-input" class="code-area" placeholder="CXF1-… 或好友昵称" aria-label="好友码"></textarea>
-      <div class="actions">${secondary('paste-friend','从剪贴板粘贴','Share2')}${primary('save-friend','添加好友','Check')}</div>
-      <p class="note">好友码只包含昵称、简介和最近 3 条足迹文字。</p>`;break
     case 'sync-paste':title='粘贴同步码';body=`<p>粘贴另一台设备复制的同步码。导入会覆盖本机的收藏、足迹与进度。</p><textarea id="sync-text" class="code-area" placeholder="CCX1-…" aria-label="同步码"></textarea><div class="actions">${secondary('back','取消')}${primary('apply-code','开始导入','Check')}</div>`;break
     case 'sync-code':title='复制同步码';body=`<p>浏览器未允许自动复制，请长按选中下面的代码后复制。</p><textarea id="sync-code-text" class="code-area" readonly>${html(modal.code)}</textarea><div class="actions">${secondary('back','关闭')}</div>`;break
     case 'install-help':title='添加到桌面';body=`<p>${isIOS()?'在 Safari 中点击底部「分享」按钮，选择「添加到主屏幕」，确认添加。':'打开浏览器菜单，选择「安装应用」或「添加到主屏幕」；桌面版可点击地址栏右侧的安装图标。'}</p><p>添加后会以独立窗口全屏打开，并缓存地图与插画，断网也能浏览已看过的内容。</p>${primary('back','知道了')}`;break
@@ -809,398 +791,8 @@ function product(code){
 }
 // 个人中心
 const myName=()=>db.profile.name||'旅行者'
-// 足迹广场：feed.json 是老的内置内容；所有人可见的足迹走公共实时通道，所有用户看到同一份
-let feedBusy=false
-async function loadCloudFeed(silent=true){
-  if(feedBusy)return
-  feedBusy=true
-  try{
-    const res=await fetch('./feed.json?v=1.7.1',{cache:'no-store'})
-    if(!res.ok)throw new Error('status '+res.status)
-    const data=await res.json()
-    const list=(data.posts||[]).filter(p=>p&&p.id&&site(p.site))
-    const old={}
-    for(const p of (db.cloudPosts||[]))old[p.id]=p
-    db.cloudPosts=list.map(p=>{
-      const prev=old[p.id]
-      return {
-        id:String(p.id),site:p.site,month:+p.month||month,
-        text:String(p.text||'').slice(0,400),author:String(p.author||'旅行者').slice(0,24),
-        likes:+p.likes||0,likers:prev?.likers||[],liked:prev?.liked||false,
-        comments:Array.isArray(p.comments)?p.comments:[],
-        at:+p.at||Date.now(),cloud:true
-      }
-    })
-    db.posts=db.posts.filter(p=>!/^sd[0-9]$/.test(p.id))
-    db.feedSync=Date.now();save()
-    if(R.type==='feed'||R.type==='post')render()
-    else if(!silent)toast('已更新云端足迹')
-  }catch{
-    if(!silent)toast('暂时连不上云端广场，先看本机内容')
-  }finally{feedBusy=false}
-}
-function feedPosts(){
-  if(!Array.isArray(db.posts))db.posts=[]
-  if(!Array.isArray(db.cloudPosts))db.cloudPosts=[]
-  if(!db.cloudPosts.length&&!db.posts.length)seedPosts()
-  const live=new Map()
-  for(const p of livePosts())live.set(p.id,p)
-  const out=[],used=new Set()
-  for(const p of db.posts){
-    const r=live.get(p.id)
-    if(r){
-      used.add(p.id)
-      out.push({...r,...p,likes:Math.max(r.likes||0,p.likes||0),likers:(p.likers&&p.likers.length)?p.likers:r.likers,liked:!!(p.liked||r.liked),comments:mergeComments(p.comments,r.comments),vis:p.vis||'all',cloud:true})
-    }else out.push(p)
-  }
-  for(const [id,p] of live)if(!used.has(id))out.push(p)
-  for(const p of db.cloudPosts)if(!used.has(p.id))out.push(p)
-  return out
-}
-// 公共实时通道：一条消息一条足迹，按 id 去重；任何客户端都能补传，消息过期后由别人自动续上
-const CLOUD={hosts:['https://ntfy.envs.net','https://ntfy.sh'],topic:'ccx-square-7k3m9q2v',host:'',busy:false,at:0}
-async function cloudPub(obj){
-  const body=JSON.stringify(obj)
-  for(const h of CLOUD.hosts){
-    try{
-      const r=await fetch(h+'/'+CLOUD.topic,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body})
-      if(r.ok){CLOUD.host=h;return true}
-    }catch{}
-  }
-  return false
-}
-async function cloudRead(){
-  for(const h of CLOUD.hosts){
-    try{
-      const r=await fetch(h+'/'+CLOUD.topic+'/json?poll=1&since=all',{cache:'no-store'})
-      if(!r.ok)continue
-      const txt=await r.text()
-      CLOUD.host=h
-      return txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
-        try{const m=JSON.parse(l);return m&&m.event==='message'?m:null}catch{return null}
-      }).filter(Boolean)
-    }catch{}
-  }
-  throw new Error('cloud offline')
-}
-function mergeComments(a=[],b=[]){
-  const m=new Map()
-  for(const c of b)m.set(c.id,c)
-  for(const c of a)m.set(c.id,c)
-  return [...m.values()].sort((x,y)=>x.at-y.at)
-}
-function livePosts(){
-  const raw=(db.live&&Array.isArray(db.live.posts))?db.live.posts:[]
-  return raw.filter(p=>p&&site(p.site)).map(p=>({
-    ...p,vis:'all',cloud:true,
-    likers:Array.isArray(p.likers)?[...p.likers]:[],
-    comments:Array.isArray(p.comments)?[...p.comments]:[],
-    liked:!!p.liked
-  }))
-}
-function applyLive(msgs){
-  const posts=new Map(),likes=new Map(),comments=new Map(),gone=new Set(gonePosts())
-  for(const m of msgs){
-    let d=null
-    try{d=JSON.parse(m.message)}catch{continue}
-    if(!d||!d.t)continue
-    if(d.t==='p'&&d.id&&site(d.site)&&!gone.has(String(d.id))){
-      posts.set(String(d.id),{id:String(d.id),site:d.site,month:+d.m||1,text:String(d.x||'').slice(0,400),author:String(d.a||'旅行者').slice(0,24),at:+d.at||(m.time?m.time*1000:Date.now()),vis:'all',cloud:true})
-    }else if(d.t==='d'&&d.id){
-      posts.delete(String(d.id));gone.add(String(d.id))
-    }else if(d.t==='l'&&d.p&&d.by){
-      likes.set(d.p+'|'+d.by,{p:String(d.p),by:String(d.by),on:!!d.on})
-    }else if(d.t==='c'&&d.p&&d.id){
-      comments.set(String(d.id),{id:String(d.id),post:String(d.p),author:String(d.a||'旅行者').slice(0,24),text:String(d.x||'').slice(0,120),at:+d.at||Date.now()})
-    }
-  }
-  db.gonePosts=[...gone].slice(-400)
-  const byPost=new Map()
-  for(const l of likes.values()){
-    if(!byPost.has(l.p))byPost.set(l.p,[])
-    const arr=byPost.get(l.p)
-    const i=arr.indexOf(l.by)
-    if(l.on){if(i<0)arr.push(l.by)}else if(i>=0)arr.splice(i,1)
-  }
-  for(const p of posts.values()){
-    p.likers=byPost.get(p.id)||[]
-    p.likes=p.likers.length
-    p.liked=p.likers.includes(account)
-    p.comments=[...comments.values()].filter(c=>c.post===p.id).sort((a,b)=>a.at-b.at)
-  }
-  db.live={at:Date.now(),posts:[...posts.values()]}
-}
-function gonePosts(){
-  if(!Array.isArray(db.gonePosts))db.gonePosts=[]
-  return db.gonePosts
-}
-async function syncSquare(manual=false){
-  if(CLOUD.busy)return
-  CLOUD.busy=true
-  try{
-    const msgs=await cloudRead()
-    applyLive(msgs)
-    save()
-    if(R.type==='feed'||R.type==='post')render()
-    const known=new Set((db.live.posts||[]).map(p=>p.id))
-    const pending=(db.posts||[]).filter(p=>p.vis==='all'&&p.pending).slice(0,6)
-    for(const p of pending){
-      const ok=await cloudPub({t:'p',id:p.id,site:p.site,m:p.month,x:p.text,a:p.author,at:p.at})
-      if(ok){p.pending=false;known.add(p.id)}
-    }
-    const lost=(db.posts||[]).filter(p=>p.vis==='all'&&!p.pending&&!known.has(p.id)).slice(0,6)
-    for(const p of lost)await cloudPub({t:'p',id:p.id,site:p.site,m:p.month,x:p.text,a:p.author,at:p.at})
-    if(pending.length||lost.length){
-      save()
-      if(R.type==='feed'||R.type==='post')render()
-    }
-    CLOUD.at=Date.now()
-    if(manual)toast('广场已更新')
-  }catch{
-    if(manual)toast('暂时连不上广场，请检查网络')
-  }finally{CLOUD.busy=false}
-}
-function maybeSyncSquare(){
-  if(Date.now()-(CLOUD.at||0)<45000)return
-  CLOUD.at=Date.now()
-  syncSquare(false)
-}
-function seedPosts(){
-  const now=Date.now()
-  const seeds=['冬天的翠湖全是红嘴鸥，站在堤上把手一伸，它们就贴着掌心飞过去。','教场中路的蓝花楹开成一条紫色隧道，风一吹整条街都在落花。','石林里只漏下一线天光，转个弯又是另一片石海，走一下午也不腻。']
-  db.posts=db.posts.filter(p=>!seeds.includes(p.text))
-  db.posts.push(
-    {id:'sd1',site:'C01',month:12,text:seeds[0],author:'山茶',likes:24,likers:[],liked:false,comments:[{id:'sc1',author:'阿滇',text:'上周也去了，鸥比人多。',at:now-3600e3}],at:now-7200e3},
-    {id:'sd2',site:'C02',month:5,text:seeds[1],author:'小满',likes:31,likers:[],liked:false,comments:[],at:now-86400e3},
-    {id:'sd3',site:'C12',month:10,text:seeds[2],author:'石头的朋友',likes:12,likers:[],liked:false,comments:[{id:'sc2',author:'南风',text:'望峰亭那个角度最好拍。',at:now-7200e3}],at:now-172800e3}
-  )
-  save()
-}
-function feedChips(){
-  const ids=[...new Set(feedPosts().map(p=>p.site))].filter(id=>site(id))
-  return ids.map(id=>btn('feed:'+id,site(id).name,R.feedSite===id?'on':'')).join('')
-}
-function postCard(p){
-  const s=site(p.site)
-  if(!s)return ''
-  const art=p.photo?{src:p.photo}:arArt(s,p.month)
-  const mine=p.author===myName()
-  return `<article class="post">
-    <header><span class="pav">${html(p.author.slice(0,1))}</span><div><b>${html(p.author)}${mine?(p.vis==='me'?'<span class="vis-tag">仅自己可见</span>':p.pending?'<span class="vis-tag">待同步</span>':'<span class="vis-tag on">所有人可见</span>'):''}</b><small>${s.name} · ${p.month}月 · ${seasons[season(p.month)]}</small></div>${mine?ib('del-post:'+p.id,'Trash2','删除','plain'):''}</header>
-    ${btn('post:'+p.id,`<img src="${art.src}" alt="${s.name}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`,'post-pic',s.name)}
-    <p>${html(p.text)}</p>
-    <footer>
-      ${btn('like:'+p.id,icon('Heart',18,p.liked?'filled':'')+p.likes,'pact','点赞')}
-      ${btn('post:'+p.id,icon('Camera',18)+p.comments.length,'pact','查看评论')}
-      ${btn('share-post:'+p.id,icon('Download',18)+'分享卡','pact','生成分享卡')}
-    </footer>
-  </article>`
-}
-function feedPage(){
-  const list=feedPosts().filter(p=>!R.feedSite||(R.feedSite==='friends'?!!p.friendId:p.site===R.feedSite)).sort((a,b)=>b.at-a.at)
-  const liveN=(db.live?.posts||[]).length
-  maybeSyncSquare()
-  return `<div class="scroll"><section class="content compact">
-    <div class="feed-head"><div><h2>足迹广场</h2><small>所有人可见的足迹，所有用户同步可见</small></div>${ib('feed-help','Info','广场说明')}</div>
-    <div class="chips feed-chips">${btn('feed','全部',!R.feedSite?'on':'')}${btn('feed:friends','好友',R.feedSite==='friends'?'on':'')}${feedChips()}</div>
-    ${list.length?list.map(postCard).join(''):empty('这里还没有足迹','compose','发布第一条','Compass')}
-    <p class="note center">${liveN?'广场已同步 · 共 '+liveN+' 条公开足迹':'正在连接广场…'} ${btn('feed-sync','刷新','text-btn')} · 仅自己可见的足迹不会上传</p>
-  </section></div>
-  ${btn('compose',icon('Pencil',20)+'发布足迹','fab')}`
-}
-function postPage(){
-  const p=feedPosts().find(x=>x.id===R.postId)
-  if(!p)return `${header('足迹详情')}<div class="scroll"><section class="content compact"><p>这条足迹不存在或已删除。</p>${secondary('feed','回到广场')}</section></div>`
-  const s=site(p.site),art=p.photo?{src:p.photo}:arArt(s,p.month),mine=p.author===myName()
-  return `${header('足迹详情')}<div class="scroll"><section class="content compact">
-    <div class="post-detail">
-      <img src="${art.src}" alt="${s.name}">
-      <h2>${s.name} · ${p.month}月</h2>
-      <p class="meta">${html(p.author)} · ${stamp(new Date(p.at).toISOString())} · ${seasons[season(p.month)]}</p>
-      <p class="journal">${html(p.text)}</p>
-      <div class="actions">${btn('like:'+p.id,icon('Heart',18)+String(p.likes),'secondary')}${btn('share-post:'+p.id,icon('Download',18)+'分享卡','primary')}</div>
-    </div>
-    <h3>评论 ${p.comments.length}</h3>
-    ${p.comments.length?p.comments.map(c=>`<div class="comment"><b>${html(c.author)}</b><p>${html(c.text)}</p><small>${stamp(new Date(c.at).toISOString())}</small></div>`).join(''):'<p class="note">还没有评论，说点什么吧。</p>'}
-    <div class="comment-box"><input id="comment" maxlength="80" placeholder="写一句评论…" aria-label="评论输入">${btn('send-comment:'+p.id,'发送','text-btn')}</div>
-    ${mine?secondary('del-post:'+p.id,'删除这条足迹','Trash2'):''}
-  </section></div>${footer()}`
-}
-function likePost(id){
-  const p=feedPosts().find(x=>x.id===id)
-  if(!p)return
-  p.likers=Array.isArray(p.likers)?p.likers:[]
-  p.liked=!p.liked
-  if(p.liked){
-    if(!p.likers.includes(account)){p.likers.push(account);p.likes=(p.likes||0)+1}
-  }else{
-    const i=p.likers.indexOf(account)
-    if(i>=0){p.likers.splice(i,1);p.likes=Math.max(0,(p.likes||0)-1)}
-  }
-  save();render()
-  if(p.vis==='all'&&!p.pending)cloudPub({t:'l',p:p.id,by:account,on:p.liked?1:0})
-}
-function sendComment(id){
-  const box=$('#comment')
-  const text=(box?.value||'').trim()
-  if(!text){toast('先写一句评论');return}
-  const p=feedPosts().find(x=>x.id===id)
-  if(!p)return
-  const c={id:uid(),author:myName(),text,at:Date.now()}
-  p.comments.push(c)
-  save();render()
-  if(p.vis==='all'&&!p.pending)cloudPub({t:'c',p:p.id,id:c.id,a:c.author,x:c.text,at:c.at})
-  toast('评论已发布')
-}
-async function pickPostPhoto(file){
-  try{
-    const image=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})
-    const k=Math.min(1,900/image.width)
-    const cv=document.createElement('canvas')
-    cv.width=Math.round(image.width*k);cv.height=Math.round(image.height*k)
-    cv.getContext('2d').drawImage(image,0,0,cv.width,cv.height)
-    R.postPhoto=cv.toDataURL('image/jpeg',.82)
-    const note=$('#photo-note')
-    if(note)note.textContent='已选择照片，发布时会压缩保存'
-    toast('照片已就绪')
-  }catch{toast('这张图片无法读取')}
-}
-function publishPost(){
-  const s=$('#post-site')?.value||'C01'
-  const m=Number($('#post-month')?.value||month)
-  const vis=$('#post-vis')?.value==='me'?'me':'all'
-  const text=($('#post-text')?.value||'').trim()
-  if(text.length<4){toast('再多写几个字吧');return}
-  const post={id:uid(),site:s,month:m,text,author:myName(),vis,likes:0,likers:[],liked:false,comments:[],at:Date.now(),photo:R.postPhoto||null,pending:vis==='all'}
-  db.posts.push(post)
-  db.lastVis=vis
-  if(!save())return
-  R.postPhoto=null;R.postText=''
-  dismiss();R.type='feed';R.postId=null;render()
-  if(vis!=='all'){toast('已保存，仅自己可见');return}
-  toast('正在同步到广场…')
-  cloudPub({t:'p',id:post.id,site:post.site,m:post.month,x:post.text,a:post.author,at:post.at}).then(ok=>{
-    post.pending=!ok
-    save()
-    if(R.type==='feed'||R.type==='post')render()
-    toast(ok?'已发布，所有用户都能看到':'网络不稳，已存本机，下次刷新会自动补传')
-  })
-}
-function wrapText(ctx,text,x,y,maxWidth,lineHeight,maxLines=6){
-  let line='',lines=[]
-  for(const ch of text){
-    if(ctx.measureText(line+ch).width>maxWidth){lines.push(line);line=ch}else line+=ch
-  }
-  if(line)lines.push(line)
-  lines.slice(0,maxLines).forEach((l,i)=>ctx.fillText(l,x,y+i*lineHeight))
-  return Math.min(lines.length,maxLines)*lineHeight
-}
-async function sharePost(id){
-  const p=feedPosts().find(x=>x.id===id)
-  if(!p){toast('这条足迹已删除');return}
-  const s=site(p.site)
-  try{
-    const art=await readImage(p.photo||arArt(s,p.month).src)
-    const W=1080,H=1440
-    const cv=document.createElement('canvas');cv.width=W;cv.height=H
-    const ctx=cv.getContext('2d')
-    ctx.fillStyle='#fffcf6';ctx.fillRect(0,0,W,H)
-    const aw=W-140,ah=Math.min(720,aw*art.height/art.width),ax=70,ay=170
-    ctx.save();ctx.beginPath()
-    if(ctx.roundRect)ctx.roundRect(ax,ay,aw,ah,26);else ctx.rect(ax,ay,aw,ah)
-    ctx.clip();ctx.drawImage(art,ax,ay,aw,ah);ctx.restore()
-    ctx.fillStyle='#104d44';ctx.font='bold 52px "Kaiti SC",serif';ctx.textAlign='left'
-    ctx.fillText(s.name+' · '+(p.month)+'月',70,110)
-    ctx.font='26px "PingFang SC",sans-serif';ctx.fillStyle='#637b79'
-    ctx.fillText(seasons[season(p.month)]+' · '+stamp(new Date(p.at).toISOString()),70,145)
-    ctx.fillStyle='#183d56';ctx.font='32px "PingFang SC",sans-serif'
-    const used=wrapText(ctx,p.text,70,ay+ah+70,aw,50,5)
-    ctx.fillStyle='#637b79';ctx.font='28px "PingFang SC",sans-serif'
-    ctx.fillText('—— '+p.author,70,ay+ah+70+used+40)
-    ctx.fillStyle='#115d53';ctx.font='bold 30px "Kaiti SC",serif'
-    ctx.fillText('春城寻境 · 足迹卡',70,H-70)
-    openModal('poster',{src:cv.toDataURL('image/jpeg',.9),title:'足迹分享卡'})
-  }catch{toast('分享卡生成失败，请重试')}
-}
-function delPost(id){
-  const p=feedPosts().find(x=>x.id===id)
-  if(!p)return
-  if(p.author!==myName()){toast('只能删除自己发布的足迹');return}
-  if(p.vis==='all'){
-    db.gonePosts=[...gonePosts(),p.id].slice(-400)
-    cloudPub({t:'d',id:p.id})
-  }
-  const at=db.posts.findIndex(x=>x.id===id)
-  if(at>=0)db.posts.splice(at,1)
-  const live=(db.live?.posts||[]).findIndex(x=>x.id===id)
-  if(live>=0)db.live.posts.splice(live,1)
-  save()
-  if(R.type==='post'){R.type='feed';R.postId=null}
-  render();toast('已删除')
-}
-// 好友：离线好友码互换，不依赖服务器
-const b64e=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)))
-const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)))
-function myFriendCode(){
-  const posts=feedPosts().filter(p=>p.author===myName()&&!p.friendId).slice(-3)
-    .map(p=>({s:p.site,m:p.month,t:p.text.slice(0,60),at:p.at}))
-  return 'CXF1-'+b64e(JSON.stringify({v:1,id:account,name:myName(),bio:db.profile.bio||'',at:Date.now(),posts}))
-}
-function parseFriendCode(raw){
-  const text=String(raw||'').trim()
-  if(!text)return null
-  const body=text.replace(/\s+/g,'').replace(/^CXF1-/i,'')
-  try{const o=JSON.parse(b64d(body));return o&&o.name?o:null}catch{return null}
-}
-function addFriend(o){
-  if(!o||!o.name)return '好友码无效，请检查后重试'
-  if(o.id&&o.id===account)return '这是你自己的好友码'
-  if(o.id&&db.friends.some(f=>f.id===o.id))return '你们已经是好友了'
-  if(!db.friends.some(f=>f.name===o.name)&&db.friends.length>=50)return '好友数量已达上限'
-  if(db.friends.some(f=>f.name===o.name))return '已经有同名好友了'
-  const friend={id:o.id||uid(),name:String(o.name).slice(0,20),bio:String(o.bio||'').slice(0,60),at:Date.now()}
-  db.friends.push(friend)
-  const list=Array.isArray(o.posts)?o.posts.slice(0,3):[]
-  for(const p of list){
-    const s=site(p.s)
-    if(!s)continue
-    if(db.posts.some(x=>x.friendId===friend.id&&x.at===+p.at))continue
-    db.posts.push({id:uid(),site:s.id,month:+p.m||month,text:String(p.t||'').slice(0,160),author:friend.name,likes:0,liked:false,comments:[],at:+p.at||Date.now(),friendId:friend.id})
-  }
-  return ''
-}
-function submitFriend(){
-  const box=$('#friend-input'),text=(box?.value||'').trim()
-  if(!text){toast('先粘贴好友码或输入昵称');return}
-  const parsed=parseFriendCode(text)
-  const err=addFriend(parsed||(/^[\s\S]{1,20}$/.test(text)?{name:text}:null))
-  if(err){toast(err);return}
-  if(!save())return
-  dismiss();go('friends');toast('好友已添加')
-}
-function delFriend(id){
-  db.friends=db.friends.filter(f=>f.id!==id)
-  db.posts=db.posts.filter(p=>p.friendId!==id)
-  save();R.type='friends';render();toast('已删除好友')
-}
-function friendRows(){
-  if(!db.friends.length)return '<p class="note">还没有好友。把好友码发给朋友，互相粘贴就能添加。</p>'
-  return db.friends.map(f=>{
-    const n=db.posts.filter(p=>p.friendId===f.id).length
-    return row('friend:'+f.id,f.name,(f.bio||'好友')+(n?' · '+n+' 条足迹':''),'<span class="pav">'+html(f.name.slice(0,1))+'</span>')
-  }).join('')
-}
-function friendPage(){
-  const f=db.friends.find(x=>x.id===R.friendId)
-  if(!f)return `<p>这位好友已删除。</p>${secondary('friends','回到好友列表')}`
-  const posts=db.posts.filter(p=>p.friendId===f.id).sort((a,b)=>b.at-a.at)
-  return `<div class="friend-head"><span class="pav big">${html(f.name.slice(0,1))}</span><div><h2>${html(f.name)}</h2><p>${html(f.bio||'这位好友还没有写简介')}</p><small>添加于 ${stamp(new Date(f.at).toISOString())}</small></div></div>
-  <h3>TA 分享的足迹 ${posts.length}</h3>
-  ${posts.length?posts.map(postCard).join(''):'<p class="note">TA 还没有分享足迹。让 TA 在广场发布足迹后，重新把好友码发给你。</p>'}
-  ${secondary('del-friend:'+f.id,'删除好友','Trash2')}`
-}
 function personal(){
-  const titles={me:'我的',profile:'个人资料',achievements:'我的成就',achievement:chosen()?.name,footprints:'我的足迹',entry:'足迹详情',favorites:'我的收藏',album:'我的纪念册',support:'我的客服',feedback:'意见反馈',settings:'设置',routes:'我的路线',mark:'标记此刻',sync:'跨设备迁移',friends:'我的好友',friend:'好友主页'}
+  const titles={me:'我的',profile:'个人资料',achievements:'我的成就',achievement:chosen()?.name,footprints:'我的足迹',entry:'足迹详情',favorites:'我的收藏',album:'我的纪念册',support:'我的客服',feedback:'意见反馈',settings:'设置',routes:'我的路线',mark:'标记此刻',sync:'跨设备迁移'}
   const right=R.type==='me'?ib('settings','Settings','设置'):null
   return `${header(titles[R.type],right)}<div class="scroll"><section class="content compact">${personalBody()}</section></div>`
 }
@@ -1212,7 +804,7 @@ function personalBody(){
      ${btn('profile',profile.avatar?'<img src="'+profile.avatar+'" alt="">':motif(12),'avatar','编辑头像')}<div><h2>${html(profile.name||'旅行者')} ${ib('profile','Pencil','编辑个人资料','',16)}</h2><p>${html(profile.bio||'在昆明，收集四季的风景。')}</p></div>
      </div>
      ${btn('achievements','<small>我的成就　·　'+Trip.title(db)+'</small><h2>已解锁 '+total+'/20</h2><progress value="'+total+'" max="20"></progress>','profile-art')}
-     <div class="block">${[['friends','我的好友','UserRound'],['achievements','我的成就','Award'],['footprints','我的足迹','Footprints'],['favorites','我的收藏','Heart'],['album','我的纪念册','BookOpen'],['routes','我的路线','Route'],['support','我的客服','Headset'],['settings','设置','Settings']].map(([a,n,i])=>row(a,n,'',tile(i))).join('')}</div><p class="note center">本机访客 · 演示数据</p>`
+     <div class="block">${[['achievements','我的成就','Award'],['footprints','我的足迹','Footprints'],['favorites','我的收藏','Heart'],['album','我的纪念册','BookOpen'],['routes','我的路线','Route'],['support','我的客服','Headset'],['settings','设置','Settings']].map(([a,n,i])=>row(a,n,'',tile(i))).join('')}</div><p class="note center">本机访客 · 演示数据</p>`
     case 'profile':return `<div class="edit-form"><label class="avatar">${(R.avatar||profile.avatar)?'<img src="'+(R.avatar||profile.avatar)+'" alt="">':icon('Camera',35)}<input hidden type="file" id="avatar" accept="image/*"></label>
       <label>昵称<input id="nick" maxlength="20" value="${html(R.name??profile.name)}" placeholder="旅行者"></label><label>简介<textarea id="bio" maxlength="80" placeholder="写一句个人简介">${html(R.bio??profile.bio)}</textarea></label>${primary('save-profile','保存')}</div>`
     case 'mark':return markEditor()
@@ -1249,11 +841,6 @@ function personalBody(){
       ${s.poi.slice(0,5).map((p,i)=>row('explore:'+i,p.name,pr.points.includes(p.id)?'已完成':'未完成',tile(pr.points.includes(p.id)?'Check':'Flag'))).join('')}${primary('park','园内导览','Map')}`
     }
     case 'album':return album()
-    case 'friends':return `<div class="friend-code"><h3>我的好友码</h3><p>把这段代码发给朋友，对方粘贴后就能加你为好友，并看到你最近分享的 3 条足迹。</p>
-      <div class="actions">${primary('copy-friend-code','复制好友码','Share2')}${secondary('add-friend','添加好友','UserRound')}</div></div>
-      <h3>好友 ${db.friends.length}</h3>${friendRows()}
-      <p class="note">${icon('LockKeyhole',15)} 好友关系只保存在本机；好友码不含照片与精确位置。</p>`
-    case 'friend':return friendPage()
     case 'routes':return empty('多景点路线规划将在第二期开放','home','浏览地图','Route')
     case 'support':return `<h3>常见问题</h3>${[['为什么不能实地打卡？','候选点位尚待核验。可进入园内点位体验本机模拟打卡。'],['怎样解锁拼图？','同一景区完成 5 个不同点位，就能解锁对应的收藏图和一块拼图。'],['更改月份会影响成就吗？','不会。足迹和到访仅记录实际时间。'],['足迹会公开吗？','不会。当前仅保存在此浏览器的本地存储中。']].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')}${primary('feedback','意见反馈','MessageSquareText')}`
     case 'feedback':return `<div class="edit-form"><select id="category">${['功能问题','内容纠错','使用建议','其他'].map(t=>'<option '+(R.form.category===t?'selected':'')+'>'+t+'</option>').join('')}</select><textarea id="feedback" placeholder="请描述遇到的问题" maxlength="500">${html(R.form.text)}</textarea>${pictures(R.form,3)}<p class="note">反馈服务未接入，仅保存本机草稿。</p>${primary('save-feedback','保存反馈草稿','Save')}</div>`
@@ -1413,38 +1000,7 @@ function act(key){
   if(!['play','month','today'].includes(a))stopPlay()
   switch(a){
     case 'back':pop();break
-    case 'feed':R.feedSite=b||null;if(R.type!=='feed'){go('feed')}else render();break
-    case 'post':go('post',{postId:b});break
-    case 'like':likePost(b);break
-    case 'share-post':sharePost(b);break
-    case 'del-post':delPost(b);break
-    case 'compose':openModal('compose');break
-    case 'pick-photo':$('#post-photo')?.click();break
-    case 'publish':publishPost();break
-    case 'send-comment':sendComment(b);break
-    case 'friends':if(R.type!=='friends')go('friends');else render();break
-    case 'friend':go('friend',{friendId:b});break
-    case 'add-friend':openModal('friend-add');break
-    case 'save-friend':submitFriend();break
-    case 'copy-friend-code':copyText(myFriendCode(),'好友码已复制，发给朋友即可');break
-    case 'del-friend':delFriend(b);break
-    case 'paste-friend':{
-      const done=text=>{
-        const box=$('#friend-input')
-        if(box&&text){box.value=text.trim();box.focus();toast('已粘贴好友码')}
-        else toast('剪贴板为空，请手动粘贴')
-      }
-      if(navigator.clipboard?.readText)navigator.clipboard.readText().then(done).catch(()=>toast('浏览器未允许读取剪贴板，请长按输入框粘贴'))
-      else toast('请长按输入框手动粘贴')
-      break
-    }
     case 'copy-name':{const t=site(b);if(t)copyText(t.name+' '+t.district+' 昆明','已复制地点名称');break}
-    case 'feed-help':info('足迹广场',[
-      '广场用来交换昆明四季的足迹：写一段文字、选一个景点与月份，就能发布一条足迹。',
-      '发布时可以选择可见范围：所有人可见会上传到广场，用这个软件的人都能看到；仅自己可见只留在本机。',
-      '照片只存在你自己的设备上，别人看到的是该月份的实景图。',
-      '加好友：在「我的 → 我的好友」复制自己的好友码发给朋友，对方粘贴就能加你，并看到你最近 3 条足迹。'
-    ]);break
     case 'home':home();break
     case 'skip':finishGuide();break
     case 'me':if(R.type!=='me')go('me');break
@@ -1486,7 +1042,6 @@ function act(key){
     case 'hot':R.hot=j;render();break
     case 'tab':R.tab=j;R.scroll=$('.scroll')?.scrollTop;render();break
     case 'scan':go('scan');startCamera();break
-    case 'feed-sync':syncSquare(true);break
     case 'ar-direct':{const ok=arExplain('C01');toast(ok?'已进入翠湖公园讲解，可点下方景点切换':'当前页面无法进入，请返回重试');break}
     case 'product':product(b||$('#code').value.trim());break
     case 'ar-point':showArPoint(j);break
@@ -1686,7 +1241,6 @@ document.addEventListener('change',e=>{
   const {id,value,files}=e.target
   if(id==='date'){R.date=value;render()}
   if(id==='images'||id==='avatar')importImages([...files],id==='avatar')
-  if(id==='post-photo'&&files[0])pickPostPhoto(files[0])
   if(id==='importFile'){const f=files[0];e.target.value='';if(f)importData(f)}
 })
 // 指针手势。时间轴与地图各自拥有指针，不向底层发送点击。
@@ -1785,8 +1339,6 @@ function finishGuide(){
 }
 save()
 render()
-loadCloudFeed()
-syncSquare(false)
 const params=new URLSearchParams(location.search),arParam=params.get('ar'),viewParam=params.get('view')
 if(arParam){
   go('scan')
