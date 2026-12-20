@@ -557,7 +557,8 @@ function scanPage(){
     <p class="ar-note" id="scan-note">正在开启相机…</p>
     <div class="ar-foot">
       <div class="inputbox">${icon('QrCode',19)}<input id="code" placeholder="也可输入编号，如 C01" aria-label="景点或文创编号">${btn('product','识别','text-btn')}</div>
-      <div class="chips">${['C01','C04','C12','C19'].map(id=>btn('product:'+id,site(id).name)).join('')}</div>
+      <div class="ar-direct">${primary('ar-direct','点击进入科普讲解','Sparkles')}<small>不用相机：选一个景点，直接看实景照片、光点讲解和语音。扫码功能仍保留在上方。</small></div>
+      <div class="chips">${['C01','C02','C04','C07','C12','C15','C18','C20'].map(id=>btn('product:'+id,site(id).name)).join('')}</div>
       <p class="note">${icon('WifiOff',15)} 相机不可用时，示例景点同样有完整的 AR 讲解与合影。</p>
     </div>
     <div id="ar-stage"></div>
@@ -803,18 +804,51 @@ function product(code){
 }
 // 个人中心
 const myName=()=>db.profile.name||'旅行者'
+// 足迹广场：云端只读内容（feed.json，所有人一致）+ 本机足迹
+let feedBusy=false
+async function loadCloudFeed(silent=true){
+  if(feedBusy)return
+  feedBusy=true
+  try{
+    const res=await fetch('./feed.json?v=1.7.0',{cache:'no-store'})
+    if(!res.ok)throw new Error('status '+res.status)
+    const data=await res.json()
+    const list=(data.posts||[]).filter(p=>p&&p.id&&site(p.site))
+    const old={}
+    for(const p of (db.cloudPosts||[]))old[p.id]=p
+    db.cloudPosts=list.map(p=>{
+      const prev=old[p.id]
+      return {
+        id:String(p.id),site:p.site,month:+p.month||month,
+        text:String(p.text||'').slice(0,400),author:String(p.author||'旅行者').slice(0,24),
+        likes:+p.likes||0,likers:prev?.likers||[],liked:prev?.liked||false,
+        comments:Array.isArray(p.comments)?p.comments:[],
+        at:+p.at||Date.now(),cloud:true
+      }
+    })
+    db.posts=db.posts.filter(p=>!/^sd[0-9]$/.test(p.id))
+    db.feedSync=Date.now();save()
+    if(R.type==='feed'||R.type==='post')render()
+    else if(!silent)toast('已更新云端足迹')
+  }catch{
+    if(!silent)toast('暂时连不上云端广场，先看本机内容')
+  }finally{feedBusy=false}
+}
 function feedPosts(){
   if(!Array.isArray(db.posts))db.posts=[]
-  if(!db.posts.length)seedPosts()
-  return db.posts
+  if(!Array.isArray(db.cloudPosts))db.cloudPosts=[]
+  if(!db.cloudPosts.length&&!db.posts.length)seedPosts()
+  return [...db.cloudPosts,...db.posts]
 }
 function seedPosts(){
   const now=Date.now()
-  db.posts=[
-    {id:uid(),site:'C01',month:12,text:'冬天的翠湖全是红嘴鸥，站在堤上把手一伸，它们就贴着掌心飞过去。',author:'山茶',likes:24,liked:false,comments:[{id:uid(),author:'阿滇',text:'上周也去了，鸥比人多。',at:now-3600e3}],at:now-7200e3},
-    {id:uid(),site:'C02',month:5,text:'教场中路的蓝花楹开成一条紫色隧道，风一吹整条街都在落花。',author:'小满',likes:31,liked:false,comments:[],at:now-86400e3},
-    {id:uid(),site:'C12',month:10,text:'石林里只漏下一线天光，转个弯又是另一片石海，走一下午也不腻。',author:'石头的朋友',likes:12,liked:false,comments:[{id:uid(),author:'南风',text:'望峰亭那个角度最好拍。',at:now-7200e3}],at:now-172800e3}
-  ]
+  const seeds=['冬天的翠湖全是红嘴鸥，站在堤上把手一伸，它们就贴着掌心飞过去。','教场中路的蓝花楹开成一条紫色隧道，风一吹整条街都在落花。','石林里只漏下一线天光，转个弯又是另一片石海，走一下午也不腻。']
+  db.posts=db.posts.filter(p=>!seeds.includes(p.text))
+  db.posts.push(
+    {id:'sd1',site:'C01',month:12,text:seeds[0],author:'山茶',likes:24,likers:[],liked:false,comments:[{id:'sc1',author:'阿滇',text:'上周也去了，鸥比人多。',at:now-3600e3}],at:now-7200e3},
+    {id:'sd2',site:'C02',month:5,text:seeds[1],author:'小满',likes:31,likers:[],liked:false,comments:[],at:now-86400e3},
+    {id:'sd3',site:'C12',month:10,text:seeds[2],author:'石头的朋友',likes:12,likers:[],liked:false,comments:[{id:'sc2',author:'南风',text:'望峰亭那个角度最好拍。',at:now-7200e3}],at:now-172800e3}
+  )
   save()
 }
 function feedChips(){
@@ -843,7 +877,7 @@ function feedPage(){
     <div class="feed-head"><div><h2>足迹广场</h2><small>和同好交换昆明四季的风景</small></div>${ib('feed-help','Info','广场说明')}</div>
     <div class="chips feed-chips">${btn('feed','全部',!R.feedSite?'on':'')}${btn('feed:friends','好友',R.feedSite==='friends'?'on':'')}${feedChips()}</div>
     ${list.length?list.map(postCard).join(''):empty('这里还没有足迹','compose','发布第一条','Compass')}
-    <p class="note center">离线广场 · 内容保存在本机，可用好友码或分享卡和朋友交换</p>
+    <p class="note center">${(db.cloudPosts||[]).length?'云端广场 · 所有人看到相同内容':'正在加载云端广场…'} ${btn('feed-sync','刷新','text-btn')} · 自己发的足迹只保存在本机</p>
   </section></div>
   ${btn('compose',icon('Pencil',20)+'发布足迹','fab')}`
 }
@@ -868,8 +902,14 @@ function postPage(){
 function likePost(id){
   const p=feedPosts().find(x=>x.id===id)
   if(!p)return
+  p.likers=Array.isArray(p.likers)?p.likers:[]
   p.liked=!p.liked
-  p.likes=Math.max(0,p.likes+(p.liked?1:-1))
+  if(p.liked){
+    if(!p.likers.includes(account)){p.likers.push(account);p.likes=(p.likes||0)+1}
+  }else{
+    const i=p.likers.indexOf(account)
+    if(i>=0){p.likers.splice(i,1);p.likes=Math.max(0,(p.likes||0)-1)}
+  }
   save();render()
 }
 function sendComment(id){
@@ -878,7 +918,8 @@ function sendComment(id){
   if(!text){toast('先写一句评论');return}
   const p=feedPosts().find(x=>x.id===id)
   if(!p)return
-  p.comments.push({id:uid(),author:myName(),text,at:Date.now()})
+  const c={id:uid(),author:myName(),text,at:Date.now()}
+  p.comments.push(c)
   save();render()
   toast('评论已发布')
 }
@@ -900,7 +941,9 @@ function publishPost(){
   const m=Number($('#post-month')?.value||month)
   const text=($('#post-text')?.value||'').trim()
   if(text.length<4){toast('再多写几个字吧');return}
-  feedPosts().push({id:uid(),site:s,month:m,text,author:myName(),likes:0,liked:false,comments:[],at:Date.now(),photo:R.postPhoto||null})
+  const post={id:uid(),site:s,month:m,text,author:myName(),likes:0,likers:[],liked:false,comments:[],at:Date.now(),photo:R.postPhoto||null}
+  db.posts.push(post)
+  save()
   R.postPhoto=null;R.postText=''
   if(!save())return
   dismiss();R.type='feed';R.postId=null;render()
@@ -945,6 +988,8 @@ async function sharePost(id){
 function delPost(id){
   const i=feedPosts().findIndex(x=>x.id===id)
   if(i<0)return
+  const gone=db.posts[i]
+  if(gone.cloud){toast('云端足迹不能删除');return}
   db.posts.splice(i,1);save()
   if(R.type==='post'){R.type='feed';R.postId=null}
   render();toast('已删除')
@@ -1297,6 +1342,8 @@ function act(key){
     case 'hot':R.hot=j;render();break
     case 'tab':R.tab=j;R.scroll=$('.scroll')?.scrollTop;render();break
     case 'scan':go('scan');startCamera();break
+    case 'feed-sync':loadCloudFeed(false);break
+    case 'ar-direct':{const ok=arExplain('C01');toast(ok?'已进入翠湖公园讲解，可点下方景点切换':'当前页面无法进入，请返回重试');break}
     case 'product':product(b||$('#code').value.trim());break
     case 'ar-point':showArPoint(j);break
     case 'ar-next':showArPoint((R.arPoint??-1)+1);break
@@ -1595,6 +1642,7 @@ function finishGuide(){
 }
 save()
 render()
+loadCloudFeed()
 const params=new URLSearchParams(location.search),arParam=params.get('ar'),viewParam=params.get('view')
 if(arParam){
   go('scan')
