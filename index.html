@@ -16,7 +16,7 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="preload" as="image" href="./atlas.webp">
 <link rel="preload" as="image" href="./portrait.webp" media="(max-width:820px)">
-<link rel="stylesheet" href="style.css?v=1.9.3">
+<link rel="stylesheet" href="style.css?v=1.9.4">
 </head>
 <body>
 <main id="app"></main>
@@ -32,13 +32,13 @@ if(location.search.indexOf('reset=1')>-1&&'serviceWorker' in navigator){
   setTimeout(go,1500)
 }
 </script>
-<script src="icons.js?v=1.9.3"></script>
-<script src="data.js?v=1.9.3"></script>
-<script src="photos.js?v=1.9.3"></script>
-<script src="app.js?v=1.9.3"></script>
+<script src="icons.js?v=1.9.4"></script>
+<script src="data.js?v=1.9.4"></script>
+<script src="photos.js?v=1.9.4"></script>
+<script src="app.js?v=1.9.4"></script>
 <script>
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
-  addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=1.9.3',{scope:'./'}).catch(()=>{}))
+  addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=1.9.4',{scope:'./'}).catch(()=>{}))
 }
 </script>
 </body></html>
