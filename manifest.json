@@ -1,0 +1,36 @@
+﻿{
+  "id": "./",
+  "name": "春城寻境 AR · 昆明四季景观",
+  "short_name": "春城寻境 AR",
+  "description": "基于 AR 交互的昆明四季景观数字叙事：拖动月份看同地异季、同季异景，扫码在实景中查看景观并听讲解。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "any",
+  "background_color": "#fffcf6",
+  "theme_color": "#115d53",
+  "categories": ["travel", "lifestyle", "education"],
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "AR 扫码讲解",
+      "short_name": "扫码讲解",
+      "url": "./?ar=1",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "我的足迹",
+      "short_name": "足迹",
+      "url": "./?view=footprints",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
+
