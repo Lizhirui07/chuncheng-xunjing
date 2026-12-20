@@ -561,6 +561,8 @@ button,a,summary,label{touch-action:manipulation}
 .link-row small{color:var(--muted);font-size:12px;font-weight:400}
 .link-row svg{flex:none;color:var(--green)}
 .post header b{font-size:14px}
+.vis-tag{margin-left:6px;padding:1px 7px;border-radius:8px;background:#eee9e2;color:#7b6b5c;font-size:10.5px;font-weight:600;vertical-align:1px}
+.vis-tag.on{background:#e3f3ed;color:#12695c}
 .post header small{display:block;color:var(--muted);font-size:12px}
 .post header button{margin-left:auto;color:var(--muted)}
 .post-pic{width:100%;border-radius:14px;overflow:hidden;display:block;aspect-ratio:1.5;background:#eef4e9}
