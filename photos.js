@@ -1,8 +1,8 @@
 // Real photo index for the offline package. Wikimedia Commons, CC licensed. C01 first two are project assets.
 const PhotoSets = {
   C01: [
-    { src: './photos/C01-1.jpg', th: './photos/th-C01-1.jpg', title: "Lotus pond of Cuihu Park in summer", credit: "WFan / CC BY-SA 3.0", lic: "CC BY-SA 3.0", author: "WFan", page: "https://commons.wikimedia.org/wiki/File:201909_%E6%98%86%E6%98%8E%E7%BF%A0%E6%B9%961.jpg", months: [4,5,6,7,8,9] },
-    { src: './photos/C01-2.jpg', th: './photos/th-C01-2.jpg', title: "Black-headed gulls wintering in Kunming", credit: "Zhangmoon618 / CC BY-SA 3.0", lic: "CC BY-SA 3.0", author: "Zhangmoon618", page: "https://commons.wikimedia.org/wiki/File:Black-headed_Gulls_in_Lake_Dian,_Kunming,_China.jpg", months: [10,11,12,1,2,3] },
+    { src: './photos/C01-s1.jpg', th: './photos/th-C01-s1.jpg', title: "Lotus pond of Cuihu Park in summer", credit: "WFan / CC BY-SA 3.0", lic: "CC BY-SA 3.0", author: "WFan", page: "https://commons.wikimedia.org/wiki/File:201909_%E6%98%86%E6%98%8E%E7%BF%A0%E6%B9%961.jpg", months: [4,5,6,7,8,9] },
+    { src: './photos/C01-s2.jpg', th: './photos/th-C01-s2.jpg', title: "Black-headed gulls wintering in Kunming", credit: "Zhangmoon618 / CC BY-SA 3.0", lic: "CC BY-SA 3.0", author: "Zhangmoon618", page: "https://commons.wikimedia.org/wiki/File:Black-headed_Gulls_in_Lake_Dian,_Kunming,_China.jpg", months: [10,11,12,1,2,3] },
     { src: './photos/C01-3.jpg', th: './photos/th-C01-3.jpg', title: "55408 Kunming Green Lake Park", credit: "xiquinhosilva / CC BY 2.0", lic: "CC BY 2.0", author: "xiquinhosilva", page: "https://commons.wikimedia.org/wiki/File:55408-Kunming-Green-Lake-Park.jpg", months: [] },
   ],
   C02: [
