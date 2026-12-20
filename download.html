@@ -7,31 +7,43 @@
 <meta name="theme-color" content="#0f5f55">
 <link rel="icon" href="./icon-192.png">
 <style>
-  :root{--ink:#123;--muted:#5b6f68;--brand:#0f5f55;--line:#dfeae5}
-  *{box-sizing:border-box}
+  :root{--ink:#12281f;--muted:#5b6f68;--brand:#0f5f55;--line:#dfeae5}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);
-    background:linear-gradient(170deg,#eef8f3,#e3f1ec 55%,#f6fbf8);min-height:100vh;padding:28px 18px 48px}
-  .wrap{max-width:680px;margin:0 auto}
-  .hero{display:flex;gap:16px;align-items:center;margin-bottom:22px}
-  .hero img{width:88px;height:88px;border-radius:22px;box-shadow:0 8px 22px #0f5f5533}
-  h1{font-size:26px;margin:0 0 4px;letter-spacing:.02em}
-  .sub{color:var(--muted);font-size:14px;margin:0}
+    background:linear-gradient(170deg,#eef8f3,#e3f1ec 55%,#f6fbf8);min-height:100vh;padding:24px 16px 44px}
+  .wrap{max-width:660px;margin:0 auto}
+  .hero{display:flex;gap:14px;align-items:center;margin-bottom:18px}
+  .hero img{width:76px;height:76px;border-radius:20px;box-shadow:0 8px 22px #0f5f5533}
+  h1{font-size:23px;margin:0 0 3px}
+  .sub{color:var(--muted);font-size:13.5px;margin:0}
   .badge{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:999px;background:#0f5f551a;color:var(--brand);font-size:12px}
-  .install{width:100%;border:0;border-radius:16px;padding:16px;font-size:17px;font-weight:600;color:#fff;
-    background:linear-gradient(135deg,#12695c,#2a9c86);box-shadow:0 10px 24px #12695c33;cursor:pointer}
-  .install:disabled{opacity:.55;box-shadow:none}
-  .hint{text-align:center;color:var(--muted);font-size:13px;margin:10px 0 24px}
-  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 4px 14px #0f5f5510}
-  .card h2{font-size:16px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
-  .card ol{margin:8px 0 0 18px;padding:0;color:#2b3d38;font-size:14.5px}
-  .card li{margin:5px 0}
-  .tag{font-size:12px;font-weight:500;color:#0f5f55;background:#0f5f5514;border-radius:8px;padding:1px 7px}
-  a.dl{display:inline-block;margin-top:12px;text-decoration:none;color:#0f5f55;font-weight:600;font-size:14px;
-    border:1px solid #0f5f5540;border-radius:12px;padding:9px 14px}
-  .foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
-  .foot button,.foot a{flex:1;min-width:140px;text-align:center;text-decoration:none;border:1px solid var(--line);
-    background:#fff;color:#26443c;border-radius:14px;padding:12px;font-size:14.5px;cursor:pointer}
-  .note{color:var(--muted);font-size:12.5px;margin-top:18px;line-height:1.7}
+  .bar{height:6px;border-radius:99px;background:#0f5f5520;overflow:hidden;margin:18px 0 8px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#12695c,#37b39a);border-radius:99px;transition:width .35s ease}
+  .stepno{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:0 6px 18px #0f5f5512}
+  .card h2{font-size:17px;margin:0 0 6px}
+  .card p{color:#33463f;font-size:14.5px;margin:8px 0 0}
+  .os{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .os button{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:16px;border-radius:18px;border:1px solid var(--line);
+    background:#fff;cursor:pointer;font-size:15px;font-weight:600;color:var(--ink);box-shadow:0 4px 14px #0f5f5510;transition:transform .15s,border-color .15s}
+  .os button:hover{border-color:#37b39a;transform:translateY(-1px)}
+  .os small{font-weight:400;color:var(--muted);font-size:12.5px}
+  .os button.rec{border-color:#37b39a;background:#f2fbf7}
+  .tag{font-size:11px;color:#0f5f55;background:#0f5f5514;border-radius:7px;padding:1px 6px;font-weight:500}
+  .big{width:100%;border:0;border-radius:16px;padding:15px;font-size:16.5px;font-weight:600;color:#fff;cursor:pointer;
+    background:linear-gradient(135deg,#12695c,#2a9c86);box-shadow:0 10px 22px #12695c33}
+  .big:disabled{opacity:.5;box-shadow:none}
+  .ghost{width:100%;border:1px solid var(--line);border-radius:16px;padding:13px;font-size:15px;background:#fff;color:#26443c;cursor:pointer;margin-top:10px}
+  .illus{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 4px;padding:14px;border-radius:14px;background:#f4fbf8;color:#12695c;font-size:13.5px}
+  .dots{display:flex;gap:6px;justify-content:center;margin-top:16px}
+  .dots i{width:7px;height:7px;border-radius:99px;background:#0f5f5530}
+  .dots i.on{background:#2a9c86;width:18px}
+  .foot{display:flex;gap:10px;margin-top:16px}
+  .foot button,.foot a{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);background:#fff;color:#26443c;
+    border-radius:14px;padding:11px;font-size:14px;cursor:pointer}
+  a.dl{display:block;text-align:center;margin-top:12px;text-decoration:none;color:#0f5f55;font-weight:600;font-size:14px;border:1px solid #0f5f5540;border-radius:12px;padding:10px}
+  .note{color:var(--muted);font-size:12.5px;margin-top:16px;line-height:1.7}
+  .ok{display:flex;align-items:center;gap:8px;color:#12695c;font-weight:600;font-size:15px;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -39,102 +51,153 @@
   <div class="hero">
     <img src="./icon-192.png" alt="春城寻境 AR 图标">
     <div>
-      <h1>春城寻境 AR</h1>
-      <p class="sub">昆明四季景观 · 打卡寻境 · 实景讲解</p>
-      <span class="badge">v1.9.0 · 可离线使用</span>
+      <h1>下载春城寻境 AR</h1>
+      <p class="sub">按你的设备，一步一步装好</p>
+      <span class="badge">v1.9.1 · 安装后可离线使用</span>
     </div>
   </div>
 
-  <button class="install" id="installBtn">安装到这台设备</button>
-  <p class="hint" id="hint">手机上会添加主屏幕图标；电脑上会创建桌面应用。</p>
-
-  <div class="card">
-    <h2>安卓手机 <span class="tag">Chrome / Edge</span></h2>
-    <ol>
-      <li>点上面的「安装到这台设备」，或在浏览器菜单里选「安装应用」</li>
-      <li>桌面会出现「春城寻境 AR」图标，点开即全屏运行</li>
-      <li>第一次打开后照片会缓存，之后断网也能看</li>
-    </ol>
-  </div>
-
-  <div class="card">
-    <h2>iPhone / iPad <span class="tag">Safari</span></h2>
-    <ol>
-      <li>用 Safari 打开本页，点底部分享按钮</li>
-      <li>选择「添加到主屏幕」，确认添加</li>
-      <li>从主屏幕图标进入即可全屏使用</li>
-    </ol>
-  </div>
-
-  <div class="card">
-    <h2>Windows / Mac 电脑 <span class="tag">Edge / Chrome</span></h2>
-    <ol>
-      <li>用 Edge 或 Chrome 打开本页，点地址栏右侧的「安装」图标</li>
-      <li>或在页面右上角菜单里选「应用 → 安装此站点」</li>
-      <li>安装后会生成独立的桌面窗口与开始菜单图标</li>
-    </ol>
-    <a class="dl" href="./ChunchengXunjing.lnk" download>下载 Windows 桌面快捷方式</a>
-  </div>
+  <div id="view"></div>
 
   <div class="foot">
     <button id="copyBtn">复制本页链接</button>
     <a href="./">返回应用</a>
   </div>
-
-  <p class="note">说明：这是一个可安装的网页应用（PWA）。安装后图标、名称、全屏与离线缓存都会生效，不需要应用商店；照片与讲解内容都打包在应用里。</p>
+  <p class="note">这是可安装的网页应用（PWA），不经过应用商店：安装后桌面有独立图标、全屏运行，照片与讲解会缓存到本机。</p>
 </div>
 
 <script>
-let deferred = null
-const btn = document.getElementById('installBtn')
-const hint = document.getElementById('hint')
-const ua = navigator.userAgent
-const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
-
-if (standalone) {
-  btn.textContent = '已安装到本机'
-  btn.disabled = true
-  hint.textContent = '你正在以应用模式运行，可直接添加到桌面使用。'
-} else if (isIOS) {
-  btn.textContent = '按下方步骤添加到主屏幕'
-  btn.addEventListener('click', () => { hint.textContent = 'Safari：点底部分享按钮 → 添加到主屏幕。' })
+const OS = {
+  android: {
+    label: '安卓手机', tag: 'Chrome / Edge',
+    steps: [
+      { t: '用 Chrome 或 Edge 打开本页', d: '如果是在微信、QQ 里点开的，先点右上角「…」，选择「在浏览器中打开」，否则无法安装。' },
+      { t: '点下面的「立即安装」按钮', d: '如果按钮没反应，直接点浏览器右上角的 ⋮ 菜单。', act: 'install' },
+      { t: '在菜单里选择「安装应用」', d: '部分机型显示为「添加到主屏幕」。选好后会弹出确认框，点「安装」。' },
+      { t: '回到手机桌面确认', d: '看到「春城寻境 AR」的图标就装好了，点开是全屏应用，不是普通网页。' }
+    ]
+  },
+  ios: {
+    label: 'iPhone / iPad', tag: 'Safari',
+    steps: [
+      { t: '必须用 Safari 打开本页', d: '微信、QQ 内置浏览器无法添加。点右上角「…」→「在浏览器中打开」，再确认是 Safari。' },
+      { t: '点屏幕底部中间的「分享」按钮', d: '就是方框里一个向上箭头的按钮，在底部工具栏正中间。' },
+      { t: '在列表里找到「添加到主屏幕」', d: '需要往下滑一点才能看到，图标是一个加号方块。' },
+      { t: '右上角点「添加」', d: '回到主屏幕就能看到图标，点开即全屏使用，断网也能看已缓存的照片。' }
+    ]
+  },
+  windows: {
+    label: 'Windows 电脑', tag: 'Edge / Chrome',
+    steps: [
+      { t: '用 Edge 或 Chrome 打开本页', d: '不要用 IE 或旧版浏览器，无法安装。' },
+      { t: '点地址栏右侧的「安装」图标', d: '图标像一个显示器加向下箭头。如果没有，点右上角「…」→「应用」→「安装此站点」。', act: 'install' },
+      { t: '在弹窗里点「安装」', d: '会打开一个没有地址栏的独立窗口，并在桌面和开始菜单创建图标。' },
+      { t: '想更快？直接下载桌面快捷方式', d: '下载后双击即以应用窗口打开，可拖到桌面任意位置。', act: 'lnk' }
+    ]
+  },
+  mac: {
+    label: 'Mac 电脑', tag: 'Chrome / Edge / Safari',
+    steps: [
+      { t: '打开本页', d: 'Chrome 或 Edge 都能安装成应用；Safari 则是添加到程序坞。' },
+      { t: '安装到程序坞或应用文件夹', d: 'Chrome/Edge：地址栏右侧安装图标，或菜单「应用 → 安装此站点」。Safari：菜单「文件 → 添加到程序坞」。', act: 'install' },
+      { t: '确认安装', d: '弹窗点「安装」，之后可在启动台或程序坞里找到「春城寻境 AR」。' },
+      { t: '第一次打开后等几秒', d: '照片会自动缓存，之后即使没网也能浏览。' }
+    ]
+  }
 }
 
-addEventListener('beforeinstallprompt', e => {
-  e.preventDefault()
-  deferred = e
-  btn.disabled = false
-  btn.textContent = '安装到这台设备'
-})
+const view = document.getElementById('view')
+const hint = document.createElement('p')
+let os = null, i = 0
+let deferred = null
 
-btn.addEventListener('click', async () => {
-  if (!deferred) return
-  deferred.prompt()
-  const { outcome } = await deferred.userChoice
-  deferred = null
-  btn.disabled = outcome !== 'accepted'
-  if (outcome === 'accepted') {
-    btn.textContent = '已开始安装'
-    hint.textContent = '安装完成后，请从桌面图标打开。'
+const ua = navigator.userAgent
+const detect = /Android/i.test(ua) ? 'android'
+  : (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) ? 'ios'
+  : /Macintosh/i.test(ua) ? 'mac' : 'windows'
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; if (os) render() })
+addEventListener('appinstalled', () => { done() })
+
+function bar (pct) { return `<div class="bar"><i style="width:${pct}%"></i></div>` }
+
+function select () {
+  view.innerHTML = `
+    ${bar(8)}
+    <p class="stepno">第 1 步 / 共 3 步 · 选择你的设备</p>
+    <div class="card">
+      <h2>你的设备是？</h2>
+      <p>选好之后会给出这个系统专用的安装步骤，照着做就能装到桌面。</p>
+    </div>
+    <div class="os">
+      ${Object.entries(OS).map(([k, v]) => `
+        <button data-os="${k}" class="${k === detect ? 'rec' : ''}">
+          <span>${v.label} ${k === detect ? '<span class="tag">可能是这台</span>' : ''}</span>
+          <small>${v.tag}</small>
+        </button>`).join('')}
+    </div>`
+  view.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { os = b.dataset.os; i = 0; render() })
+}
+
+function guide () {
+  const conf = OS[os]
+  const s = conf.steps[i]
+  const pct = 20 + Math.round((i / conf.steps.length) * 60)
+  const last = i === conf.steps.length - 1
+  view.innerHTML = `
+    ${bar(pct)}
+    <p class="stepno">第 2 步 / 共 3 步 · ${conf.label}安装 · 第 ${i + 1} / ${conf.steps.length} 小步</p>
+    <div class="card">
+      <h2>${s.t}</h2>
+      <p>${s.d}</p>
+      ${s.act === 'install' && deferred ? '<button class="big" id="go" style="margin-top:14px">立即安装</button>' : ''}
+      ${s.act === 'install' && !deferred ? '<div class="illus">没看到安装按钮？用浏览器菜单 →「应用 / 安装此站点」</div>' : ''}
+      ${s.act === 'lnk' ? '<a class="dl" href="./ChunchengXunjing.lnk" download>下载 Windows 桌面快捷方式</a>' : ''}
+      <div class="dots">${conf.steps.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
+    </div>
+    <button class="big" id="next">${last ? '我已完成，查看结果' : '这一步做好了，下一步'}</button>
+    <button class="ghost" id="prev">${i ? '上一步' : '重新选择设备'}</button>`
+  if (deferred) {
+    const go = document.getElementById('go')
+    if (go) go.onclick = async () => {
+      deferred.prompt()
+      const { outcome } = await deferred.userChoice
+      deferred = null
+      if (outcome === 'accepted') done(); else render()
+    }
   }
-})
+  document.getElementById('next').onclick = () => { if (last) done(); else { i++; render() } }
+  document.getElementById('prev').onclick = () => { if (i) { i--; render() } else { os = null; render() } }
+}
 
-addEventListener('appinstalled', () => {
-  btn.textContent = '已安装到本机'
-  btn.disabled = true
-  hint.textContent = '安装完成，可从桌面图标直接打开。'
-})
+function done () {
+  view.innerHTML = `
+    ${bar(100)}
+    <p class="stepno">第 3 步 / 共 3 步 · 完成</p>
+    <div class="card">
+      <div class="ok">✔ 安装流程已完成</div>
+      <p>现在应该能在桌面（手机主屏幕 / 电脑桌面或开始菜单）看到「春城寻境 AR」图标。点开就是全屏应用，第一次打开稍等几秒让照片缓存完成。</p>
+      <a class="dl" href="./" style="margin-top:14px">打开春城寻境 AR</a>
+      ${os === 'windows' ? '<a class="dl" href="./ChunchengXunjing.lnk" download>还没图标？下载桌面快捷方式</a>' : ''}
+    </div>
+    <button class="ghost" id="again">换一台设备安装</button>`
+  document.getElementById('again').onclick = () => { os = null; i = 0; render() }
+}
 
-document.getElementById('copyBtn').addEventListener('click', async () => {
+function render () {
+  if (!os) return select()
+  return guide()
+}
+
+document.getElementById('copyBtn').onclick = async () => {
   const url = location.href.replace(/download\.html.*$/, '')
-  try {
-    await navigator.clipboard.writeText(url)
-    document.getElementById('copyBtn').textContent = '链接已复制'
-  } catch {
-    document.getElementById('copyBtn').textContent = url
-  }
-})
+  const b = document.getElementById('copyBtn')
+  try { await navigator.clipboard.writeText(url); b.textContent = '链接已复制' }
+  catch { b.textContent = url }
+}
+
+render()
 </script>
 </body>
 </html>
