@@ -59,7 +59,7 @@
     <div>
       <h1>下载春城寻境 AR</h1>
       <p class="sub">按你的设备，一步一步装好</p>
-      <span class="badge">v1.9.7 · 安装后可离线使用</span>
+      <span class="badge">v1.9.8 · 安装后可离线使用</span>
     </div>
   </div>
 
@@ -87,7 +87,7 @@ const OS = {
     label: 'iPhone / iPad', tag: 'Safari',
     steps: [
       { t: '必须用 Safari 打开本页', d: '微信、QQ 内置浏览器无法添加。点下面的按钮直接跳到 Safari 打开本页。', act: 'safari' },
-      { t: '一键安装到主屏幕', d: '点下面的按钮会直接弹出系统安装面板，在里面点「添加到主屏幕」→ 右上角「添加」，图标就出现在主屏幕。', act: 'share' },
+      { t: '一键安装到主屏幕', d: '点下面的按钮会直接弹出系统安装面板。面板第一排图标往右滑到最后，或点最右的「查看更多」，里面选「添加到主屏幕」→ 右上角「添加」，图标就出现在主屏幕。', act: 'share' },
       { t: '回到主屏幕确认', d: '看到「春城寻境 AR」的图标就装好了，点开是全屏应用，断网也能看已缓存的照片。' }
     ]
   },
@@ -121,7 +121,8 @@ const detect = /Android/i.test(ua) ? 'android'
   : (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) ? 'ios'
   : /Macintosh/i.test(ua) ? 'mac' : 'windows'
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
-const isSafari = /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|MicroMessenger|QQ\//.test(ua)
+// 只有真 Safari 才有「添加到主屏幕」，其它 App 内置浏览器 / 第三方壳一律按不支持处理
+const isSafari = /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|MicroMessenger|QQ\/|Quark|UCBrowser|UCWEB|MQQBrowser|Sogou|baiduboxapp|DingTalk|Weibo|AlipayClient/i.test(ua)
 
 // 已经在 Safari 里打开：跳过所有说明，直接出示一键安装按钮
 if (detect === 'ios' && isSafari) { os = 'ios'; i = startIndex('ios'); jumped = true }
@@ -220,7 +221,7 @@ const WHERE = {
 }
 const ALT = {
   android: '找不到「安装应用」？在 Chrome 里点 ⋮ → 「添加到主屏幕」，效果一样；若菜单里两者都没有，说明该浏览器不支持安装，请复制本页链接，用 Chrome 打开。',
-  ios: '一键安装按钮没反应？先确认是 Safari（不是微信内置浏览器）；也可以直接点屏幕底部工具栏正中间的分享按钮（方框加向上箭头），在里面选「添加到主屏幕」。若面板里没有这一项，把列表往上滑，它通常在靠下的位置。',
+  ios: '面板里没有「添加到主屏幕」？它通常在面板最右边，点「查看更多」就能看到；也可以在那排图标上向左滑动。选「添加到主屏幕」后，点右上角「添加」。若整块面板都没有这一项，说明当前不是 Safari，请先回到 Safari 再点一次。',
   windows: '找不到安装图标？在 Edge 里点「…」→「应用」→「安装此站点」；Chrome 点「⋮」→「投放、保存和分享」→「安装页面为应用」。也可以直接用下面的下载按钮拿到桌面快捷方式。',
   mac: 'Safari 里没有安装项时，用菜单栏「文件」→「添加到程序坞」；Chrome 则是「⋮」→「投放、保存和分享」→「安装页面为应用」。'
 }
@@ -252,7 +253,7 @@ function guide () {
       <p>${desc}</p>
       <div class="pointer"><b>①</b><span>现在只做这一件事：${safariOk ? '点下面的按钮继续' : s.act === 'install' && deferred ? '点下面的一键安装按钮' : s.act === 'share' ? '点下面的一键安装按钮' : '按上面位置操作'}</span></div>
       ${s.act === 'install' && !deferred ? '<div class="illus">点下面的按钮继续；没有弹窗就展开「找不到这个按钮」</div>' : ''}
-      ${s.act === 'share' ? '<div class="illus">点按钮 → 面板里选「添加到主屏幕」→ 右上角「添加」，全程不用自己找分享按钮</div>' : ''}
+      ${s.act === 'share' ? '<div class="illus">面板弹出后：图标那排向右滑到底 或 点「查看更多」→「添加到主屏幕」→ 右上角「添加」</div>' : ''}
       ${s.act === 'lnk' ? '<div class="illus">点下面的按钮会直接开始下载快捷方式文件</div>' : ''}
       ${s.act === 'safari' && !isSafari ? '<div class="illus">点下面的按钮会尝试跳到 Safari；如果没跳过去，点右上角 ⋯ 选「在浏览器中打开」</div>' : ''}
       <details class="more"><summary>找不到这个按钮？</summary><p>${ALT[os]}</p></details>
@@ -266,7 +267,7 @@ function guide () {
       shareInstall().then(r => {
         if (r === 'ok') { done(); return }
         const b = document.getElementById('next')
-        if (r === 'unsupported' && b) b.textContent = '点屏幕底部中间的分享按钮 →「添加到主屏幕」'
+        if (b) b.textContent = '没装好？点这里重开面板（里面选「查看更多」→「添加到主屏幕」）'
       })
       return
     }
