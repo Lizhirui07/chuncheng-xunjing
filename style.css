@@ -47,8 +47,8 @@ small,.note{font-size:13px;color:var(--muted);font-weight:400}
 .world.ease{transition:transform .45s cubic-bezier(.18,.75,.27,1)}
 .terrain{pointer-events:none;filter:saturate(.88)}
 .map.park .plane{background:#e7ece1}
-.map.park .world{left:0;right:0;top:calc(50% - 31.25vw);bottom:auto;height:auto;aspect-ratio:16/10;transform-origin:center center}
-.map.park .terrain{filter:saturate(.78) brightness(1.02)}
+.map.park .world{left:0;right:0;top:calc(50% - 37.5vw);bottom:auto;height:auto;aspect-ratio:4/3;transform-origin:center center}
+.map.park .terrain{filter:saturate(1.02);object-fit:cover}
 .tint{pointer-events:none;mix-blend-mode:soft-light;opacity:.32}
 [data-season="0"] .tint{background:#f8c5bc}
 [data-season="1"] .tint{background:#45e4b7}
