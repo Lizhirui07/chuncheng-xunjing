@@ -233,23 +233,23 @@ function tools(isPark){
   <div class="zoom"><div>${ib('zoom-in','Plus','放大','')}${ib('zoom-out','Minus','缩小','')}</div>${ib('locate','LocateFixed','回到位置','round locate',23)}</div>`
 }
 function mapPage(){
-  const isPark=R.type==='park',s=chosen(),focus=R.type==='focus',fallback=isPark&&s.id!=='C01'
+  const isPark=R.type==='park',s=chosen(),focus=R.type==='focus'
   const upper=isPark?`<div class="top-left park-title">${back()}<div><strong>${s.name}</strong><small>已探索 ${progress(db,s.id).count}/5</small></div></div>
   <div class="top-right">${ib('park-search','Search','搜索园内点位')}${ib('point-list','List','园内点位列表')}</div>`:
   `<div class="top-left">${focus?back():''}<div class="search-pill">${btn('search',icon('Search',21)+'<span>搜索景点、景观或月份</span>','search','搜索')}${ib('calendar','CalendarDays','全年日历','cal-quick',20)}</div></div>
   ${focus?'':img('brand','brand','春城寻境')}<div class="top-right">${btn('mapmode',icon('Map',21)+'<span>手绘地图</span>'+icon('ChevronDown',16),'mode-btn','切换地图')}</div>`
-  return `<div class="map ${R.type} ${fallback?'fallback':''}" aria-label="${isPark?s.name+'园内地图':'昆明全市手绘地图'}">
-    ${fallback?'':`<div class="plane"><div class="world">
-      ${img(narrow()?(isPark?"garden":"portrait"):(isPark?"park":"atlas"),"terrain")}<div class="tint"></div>
+  return `<div class="map ${R.type}" aria-label="${isPark?s.name+'园内导览图':'昆明全市手绘地图'}">
+    <div class="plane"><div class="world">
+      ${isPark?`<img src="./photos/park-${s.id}.jpg" class="terrain park-terrain" alt="${html(s.name)}园内导览底图" draggable="false" decoding="async">`:img(narrow()?'portrait':'atlas','terrain')}<div class="tint"></div>
       ${isPark?'':terrain()}
       <div class="markers">${isPark?pointPins():spots()}</div>
       ${isPark?'':(db.layers[1]?db.marks.map(locPin).join(''):'')+locPin()}
-    </div></div>${particles()}`}
+    </div></div>${particles()}
     ${upper}
-    ${fallback?`<div class="fallback-inner scroll">${shotFor(s,'big-art')}<h2>园内点位</h2><p>园内插画待补充 · 以下为候选点位</p>${filters()}${poiRows('',false)}${secondary('compare','实景对比','SquareSplitHorizontal')}</div>`:tools(isPark)}
-    ${!focus&&!fallback?`<div class="map-foot">${isPark?'':compass()}<div>${!isPark&&db.layers[3]?btn('recommend',icon('Sparkles',16,'star')+'当季推荐','legend'):''}<small>手绘示意 · 演示数据</small></div></div>`:''}
+    ${tools(isPark)}
+    ${!focus&&!isPark?`<div class="map-foot">${compass()}<div>${db.layers[3]?btn('recommend',icon('Sparkles',16,'star')+'当季推荐','legend'):''}<small>手绘示意 · 演示数据</small></div></div>`:''}
     ${focus?focusCard():''}
-    ${isPark&&!fallback?'<div class="park-filters">'+filters()+'</div>':''}
+    ${isPark?'<div class="park-filters">'+filters()+'</div>':''}
   </div>`
 }
 function moveCamera(animate){
