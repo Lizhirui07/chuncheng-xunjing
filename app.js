@@ -240,7 +240,7 @@ function mapPage(){
   ${focus?'':img('brand','brand','春城寻境')}<div class="top-right">${btn('mapmode',icon('Map',21)+'<span>手绘地图</span>'+icon('ChevronDown',16),'mode-btn','切换地图')}</div>`
   return `<div class="map ${R.type}" aria-label="${isPark?s.name+'园内导览图':'昆明全市手绘地图'}">
     <div class="plane"><div class="world">
-      ${isPark?`<img src="./photos/park-${s.id}.jpg" class="terrain park-terrain" alt="${html(s.name)}园内导览底图" draggable="false" decoding="async">`:img(narrow()?'portrait':'atlas','terrain')}<div class="tint"></div>
+      ${isPark?`<img src="${s.id==='C01'?(narrow()?'./garden.webp':'./park.webp'):'./gen-park/park-'+s.id+'.jpg'}" class="terrain park-terrain" alt="${html(s.name)}园内导览手绘图" draggable="false" onerror="this.src='./park.webp'" decoding="async">`:img(narrow()?'portrait':'atlas','terrain')}<div class="tint"></div>
       ${isPark?'':terrain()}
       <div class="markers">${isPark?pointPins():spots()}</div>
       ${isPark?'':(db.layers[1]?db.marks.map(locPin).join(''):'')+locPin()}
