@@ -439,7 +439,11 @@ function paintModal(){
       <label>月份<select id="post-month">${months.map(m=>`<option value="${m}"${m===month?' selected':''}>${m}月 · ${seasons[season(m)]}</option>`).join('')}</select></label>
       <label>照片<input hidden type="file" id="post-photo" accept="image/*"><button type="button" class="secondary" data-act="pick-photo">${icon('Camera',18)}从相册选择</button><small id="photo-note">${R.postPhoto?'已选择照片，发布时压缩保存':'不选则自动使用该月景观图'}</small></label>
       <label>想说的话<textarea id="post-text" maxlength="160" placeholder="这一刻看到的、听到的…">${html(R.postText||'')}</textarea></label>
-      ${primary('publish','发布到广场','Check')}
+      <label>谁可以看<select id="post-vis">
+        <option value="all"${(db.lastVis||'all')==='all'?' selected':''}>所有人可见 · 用这个软件的人都能看到</option>
+        <option value="me"${(db.lastVis||'all')==='me'?' selected':''}>仅自己可见 · 只保存在本机</option>
+      </select></label>
+      ${primary('publish','发布足迹','Check')}
     </div>`;break
     case 'ar-guide':title='AR 讲解怎么用';body=`<div class="ar-guide-steps">
       <div class="ar-guide-step">${shotFor(site('C01'),'ar-guide-pic')}<div><b>① 对准识别</b><p>对着景点二维码，或点下方示例，相机画面里会浮出这个景点的实景照片。</p></div></div>
@@ -805,7 +809,7 @@ function product(code){
 }
 // 个人中心
 const myName=()=>db.profile.name||'旅行者'
-// 足迹广场：云端只读内容（feed.json，所有人一致）+ 本机足迹
+// 足迹广场：feed.json 是老的内置内容；所有人可见的足迹走公共实时通道，所有用户看到同一份
 let feedBusy=false
 async function loadCloudFeed(silent=true){
   if(feedBusy)return
@@ -839,7 +843,127 @@ function feedPosts(){
   if(!Array.isArray(db.posts))db.posts=[]
   if(!Array.isArray(db.cloudPosts))db.cloudPosts=[]
   if(!db.cloudPosts.length&&!db.posts.length)seedPosts()
-  return [...db.cloudPosts,...db.posts]
+  const live=new Map()
+  for(const p of livePosts())live.set(p.id,p)
+  const out=[],used=new Set()
+  for(const p of db.posts){
+    const r=live.get(p.id)
+    if(r){
+      used.add(p.id)
+      out.push({...r,...p,likes:Math.max(r.likes||0,p.likes||0),likers:(p.likers&&p.likers.length)?p.likers:r.likers,liked:!!(p.liked||r.liked),comments:mergeComments(p.comments,r.comments),vis:p.vis||'all',cloud:true})
+    }else out.push(p)
+  }
+  for(const [id,p] of live)if(!used.has(id))out.push(p)
+  for(const p of db.cloudPosts)if(!used.has(p.id))out.push(p)
+  return out
+}
+// 公共实时通道：一条消息一条足迹，按 id 去重；任何客户端都能补传，消息过期后由别人自动续上
+const CLOUD={hosts:['https://ntfy.envs.net','https://ntfy.sh'],topic:'ccx-square-7k3m9q2v',host:'',busy:false,at:0}
+async function cloudPub(obj){
+  const body=JSON.stringify(obj)
+  for(const h of CLOUD.hosts){
+    try{
+      const r=await fetch(h+'/'+CLOUD.topic,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body})
+      if(r.ok){CLOUD.host=h;return true}
+    }catch{}
+  }
+  return false
+}
+async function cloudRead(){
+  for(const h of CLOUD.hosts){
+    try{
+      const r=await fetch(h+'/'+CLOUD.topic+'/json?poll=1&since=all',{cache:'no-store'})
+      if(!r.ok)continue
+      const txt=await r.text()
+      CLOUD.host=h
+      return txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
+        try{const m=JSON.parse(l);return m&&m.event==='message'?m:null}catch{return null}
+      }).filter(Boolean)
+    }catch{}
+  }
+  throw new Error('cloud offline')
+}
+function mergeComments(a=[],b=[]){
+  const m=new Map()
+  for(const c of b)m.set(c.id,c)
+  for(const c of a)m.set(c.id,c)
+  return [...m.values()].sort((x,y)=>x.at-y.at)
+}
+function livePosts(){
+  const raw=(db.live&&Array.isArray(db.live.posts))?db.live.posts:[]
+  return raw.filter(p=>p&&site(p.site)).map(p=>({
+    ...p,vis:'all',cloud:true,
+    likers:Array.isArray(p.likers)?[...p.likers]:[],
+    comments:Array.isArray(p.comments)?[...p.comments]:[],
+    liked:!!p.liked
+  }))
+}
+function applyLive(msgs){
+  const posts=new Map(),likes=new Map(),comments=new Map(),gone=new Set(gonePosts())
+  for(const m of msgs){
+    let d=null
+    try{d=JSON.parse(m.message)}catch{continue}
+    if(!d||!d.t)continue
+    if(d.t==='p'&&d.id&&site(d.site)&&!gone.has(String(d.id))){
+      posts.set(String(d.id),{id:String(d.id),site:d.site,month:+d.m||1,text:String(d.x||'').slice(0,400),author:String(d.a||'旅行者').slice(0,24),at:+d.at||(m.time?m.time*1000:Date.now()),vis:'all',cloud:true})
+    }else if(d.t==='d'&&d.id){
+      posts.delete(String(d.id));gone.add(String(d.id))
+    }else if(d.t==='l'&&d.p&&d.by){
+      likes.set(d.p+'|'+d.by,{p:String(d.p),by:String(d.by),on:!!d.on})
+    }else if(d.t==='c'&&d.p&&d.id){
+      comments.set(String(d.id),{id:String(d.id),post:String(d.p),author:String(d.a||'旅行者').slice(0,24),text:String(d.x||'').slice(0,120),at:+d.at||Date.now()})
+    }
+  }
+  db.gonePosts=[...gone].slice(-400)
+  const byPost=new Map()
+  for(const l of likes.values()){
+    if(!byPost.has(l.p))byPost.set(l.p,[])
+    const arr=byPost.get(l.p)
+    const i=arr.indexOf(l.by)
+    if(l.on){if(i<0)arr.push(l.by)}else if(i>=0)arr.splice(i,1)
+  }
+  for(const p of posts.values()){
+    p.likers=byPost.get(p.id)||[]
+    p.likes=p.likers.length
+    p.liked=p.likers.includes(account)
+    p.comments=[...comments.values()].filter(c=>c.post===p.id).sort((a,b)=>a.at-b.at)
+  }
+  db.live={at:Date.now(),posts:[...posts.values()]}
+}
+function gonePosts(){
+  if(!Array.isArray(db.gonePosts))db.gonePosts=[]
+  return db.gonePosts
+}
+async function syncSquare(manual=false){
+  if(CLOUD.busy)return
+  CLOUD.busy=true
+  try{
+    const msgs=await cloudRead()
+    applyLive(msgs)
+    save()
+    if(R.type==='feed'||R.type==='post')render()
+    const known=new Set((db.live.posts||[]).map(p=>p.id))
+    const pending=(db.posts||[]).filter(p=>p.vis==='all'&&p.pending).slice(0,6)
+    for(const p of pending){
+      const ok=await cloudPub({t:'p',id:p.id,site:p.site,m:p.month,x:p.text,a:p.author,at:p.at})
+      if(ok){p.pending=false;known.add(p.id)}
+    }
+    const lost=(db.posts||[]).filter(p=>p.vis==='all'&&!p.pending&&!known.has(p.id)).slice(0,6)
+    for(const p of lost)await cloudPub({t:'p',id:p.id,site:p.site,m:p.month,x:p.text,a:p.author,at:p.at})
+    if(pending.length||lost.length){
+      save()
+      if(R.type==='feed'||R.type==='post')render()
+    }
+    CLOUD.at=Date.now()
+    if(manual)toast('广场已更新')
+  }catch{
+    if(manual)toast('暂时连不上广场，请检查网络')
+  }finally{CLOUD.busy=false}
+}
+function maybeSyncSquare(){
+  if(Date.now()-(CLOUD.at||0)<45000)return
+  CLOUD.at=Date.now()
+  syncSquare(false)
 }
 function seedPosts(){
   const now=Date.now()
@@ -862,7 +986,7 @@ function postCard(p){
   const art=p.photo?{src:p.photo}:arArt(s,p.month)
   const mine=p.author===myName()
   return `<article class="post">
-    <header><span class="pav">${html(p.author.slice(0,1))}</span><div><b>${html(p.author)}</b><small>${s.name} · ${p.month}月 · ${seasons[season(p.month)]}</small></div>${mine?ib('del-post:'+p.id,'Trash2','删除','plain'):''}</header>
+    <header><span class="pav">${html(p.author.slice(0,1))}</span><div><b>${html(p.author)}${mine?(p.vis==='me'?'<span class="vis-tag">仅自己可见</span>':p.pending?'<span class="vis-tag">待同步</span>':'<span class="vis-tag on">所有人可见</span>'):''}</b><small>${s.name} · ${p.month}月 · ${seasons[season(p.month)]}</small></div>${mine?ib('del-post:'+p.id,'Trash2','删除','plain'):''}</header>
     ${btn('post:'+p.id,`<img src="${art.src}" alt="${s.name}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`,'post-pic',s.name)}
     <p>${html(p.text)}</p>
     <footer>
@@ -874,11 +998,13 @@ function postCard(p){
 }
 function feedPage(){
   const list=feedPosts().filter(p=>!R.feedSite||(R.feedSite==='friends'?!!p.friendId:p.site===R.feedSite)).sort((a,b)=>b.at-a.at)
+  const liveN=(db.live?.posts||[]).length
+  maybeSyncSquare()
   return `<div class="scroll"><section class="content compact">
-    <div class="feed-head"><div><h2>足迹广场</h2><small>和同好交换昆明四季的风景</small></div>${ib('feed-help','Info','广场说明')}</div>
+    <div class="feed-head"><div><h2>足迹广场</h2><small>所有人可见的足迹，所有用户同步可见</small></div>${ib('feed-help','Info','广场说明')}</div>
     <div class="chips feed-chips">${btn('feed','全部',!R.feedSite?'on':'')}${btn('feed:friends','好友',R.feedSite==='friends'?'on':'')}${feedChips()}</div>
     ${list.length?list.map(postCard).join(''):empty('这里还没有足迹','compose','发布第一条','Compass')}
-    <p class="note center">${(db.cloudPosts||[]).length?'云端广场 · 所有人看到相同内容':'正在加载云端广场…'} ${btn('feed-sync','刷新','text-btn')} · 自己发的足迹只保存在本机</p>
+    <p class="note center">${liveN?'广场已同步 · 共 '+liveN+' 条公开足迹':'正在连接广场…'} ${btn('feed-sync','刷新','text-btn')} · 仅自己可见的足迹不会上传</p>
   </section></div>
   ${btn('compose',icon('Pencil',20)+'发布足迹','fab')}`
 }
@@ -912,6 +1038,7 @@ function likePost(id){
     if(i>=0){p.likers.splice(i,1);p.likes=Math.max(0,(p.likes||0)-1)}
   }
   save();render()
+  if(p.vis==='all'&&!p.pending)cloudPub({t:'l',p:p.id,by:account,on:p.liked?1:0})
 }
 function sendComment(id){
   const box=$('#comment')
@@ -922,6 +1049,7 @@ function sendComment(id){
   const c={id:uid(),author:myName(),text,at:Date.now()}
   p.comments.push(c)
   save();render()
+  if(p.vis==='all'&&!p.pending)cloudPub({t:'c',p:p.id,id:c.id,a:c.author,x:c.text,at:c.at})
   toast('评论已发布')
 }
 async function pickPostPhoto(file){
@@ -940,15 +1068,23 @@ async function pickPostPhoto(file){
 function publishPost(){
   const s=$('#post-site')?.value||'C01'
   const m=Number($('#post-month')?.value||month)
+  const vis=$('#post-vis')?.value==='me'?'me':'all'
   const text=($('#post-text')?.value||'').trim()
   if(text.length<4){toast('再多写几个字吧');return}
-  const post={id:uid(),site:s,month:m,text,author:myName(),likes:0,likers:[],liked:false,comments:[],at:Date.now(),photo:R.postPhoto||null}
+  const post={id:uid(),site:s,month:m,text,author:myName(),vis,likes:0,likers:[],liked:false,comments:[],at:Date.now(),photo:R.postPhoto||null,pending:vis==='all'}
   db.posts.push(post)
-  save()
-  R.postPhoto=null;R.postText=''
+  db.lastVis=vis
   if(!save())return
+  R.postPhoto=null;R.postText=''
   dismiss();R.type='feed';R.postId=null;render()
-  toast('已发布到足迹广场')
+  if(vis!=='all'){toast('已保存，仅自己可见');return}
+  toast('正在同步到广场…')
+  cloudPub({t:'p',id:post.id,site:post.site,m:post.month,x:post.text,a:post.author,at:post.at}).then(ok=>{
+    post.pending=!ok
+    save()
+    if(R.type==='feed'||R.type==='post')render()
+    toast(ok?'已发布，所有用户都能看到':'网络不稳，已存本机，下次刷新会自动补传')
+  })
 }
 function wrapText(ctx,text,x,y,maxWidth,lineHeight,maxLines=6){
   let line='',lines=[]
@@ -987,11 +1123,18 @@ async function sharePost(id){
   }catch{toast('分享卡生成失败，请重试')}
 }
 function delPost(id){
-  const i=feedPosts().findIndex(x=>x.id===id)
-  if(i<0)return
-  const gone=db.posts[i]
-  if(gone.cloud){toast('云端足迹不能删除');return}
-  db.posts.splice(i,1);save()
+  const p=feedPosts().find(x=>x.id===id)
+  if(!p)return
+  if(p.author!==myName()){toast('只能删除自己发布的足迹');return}
+  if(p.vis==='all'){
+    db.gonePosts=[...gonePosts(),p.id].slice(-400)
+    cloudPub({t:'d',id:p.id})
+  }
+  const at=db.posts.findIndex(x=>x.id===id)
+  if(at>=0)db.posts.splice(at,1)
+  const live=(db.live?.posts||[]).findIndex(x=>x.id===id)
+  if(live>=0)db.live.posts.splice(live,1)
+  save()
   if(R.type==='post'){R.type='feed';R.postId=null}
   render();toast('已删除')
 }
@@ -1298,8 +1441,9 @@ function act(key){
     case 'copy-name':{const t=site(b);if(t)copyText(t.name+' '+t.district+' 昆明','已复制地点名称');break}
     case 'feed-help':info('足迹广场',[
       '广场用来交换昆明四季的足迹：写一段文字、选一个景点与月份，就能发布一条足迹。',
-      '加好友：在「我的 → 我的好友」复制自己的好友码发给朋友，对方粘贴就能加你，并看到你最近 3 条足迹。',
-      '离线版：内容保存在本机，好友码与分享卡都不含照片和精确位置。'
+      '发布时可以选择可见范围：所有人可见会上传到广场，用这个软件的人都能看到；仅自己可见只留在本机。',
+      '照片只存在你自己的设备上，别人看到的是该月份的实景图。',
+      '加好友：在「我的 → 我的好友」复制自己的好友码发给朋友，对方粘贴就能加你，并看到你最近 3 条足迹。'
     ]);break
     case 'home':home();break
     case 'skip':finishGuide();break
@@ -1342,7 +1486,7 @@ function act(key){
     case 'hot':R.hot=j;render();break
     case 'tab':R.tab=j;R.scroll=$('.scroll')?.scrollTop;render();break
     case 'scan':go('scan');startCamera();break
-    case 'feed-sync':loadCloudFeed(false);break
+    case 'feed-sync':syncSquare(true);break
     case 'ar-direct':{const ok=arExplain('C01');toast(ok?'已进入翠湖公园讲解，可点下方景点切换':'当前页面无法进入，请返回重试');break}
     case 'product':product(b||$('#code').value.trim());break
     case 'ar-point':showArPoint(j);break
@@ -1642,6 +1786,7 @@ function finishGuide(){
 save()
 render()
 loadCloudFeed()
+syncSquare(false)
 const params=new URLSearchParams(location.search),arParam=params.get('ar'),viewParam=params.get('view')
 if(arParam){
   go('scan')
