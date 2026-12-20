@@ -59,7 +59,7 @@
     <div>
       <h1>下载春城寻境 AR</h1>
       <p class="sub">按你的设备，一步一步装好</p>
-      <span class="badge">v1.9.3 · 安装后可离线使用</span>
+      <span class="badge">v1.9.4 · 安装后可离线使用</span>
     </div>
   </div>
 
@@ -122,6 +122,7 @@ const detect = /Android/i.test(ua) ? 'android'
   : (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) ? 'ios'
   : /Macintosh/i.test(ua) ? 'mac' : 'windows'
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+const isSafari = /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|MicroMessenger|QQ\//.test(ua)
 
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; if (os) render() })
 addEventListener('appinstalled', () => { done() })
@@ -157,7 +158,7 @@ function btnLabel (s, last) {
     return last ? '我已完成，查看结果' : '这一步做好了，下一步'
   }
   if (s.act === 'lnk') return '下载桌面快捷方式'
-  if (s.act === 'safari') return '用 Safari 打开本页'
+  if (s.act === 'safari') return isSafari ? '已在 Safari，下一步' : '用 Safari 打开本页'
   return last ? '我已完成，查看结果' : '这一步做好了，下一步'
 }
 
@@ -199,17 +200,20 @@ function guide () {
   const s = conf.steps[i]
   const pct = 20 + Math.round((i / conf.steps.length) * 60)
   const last = i === conf.steps.length - 1
+  const safariOk = s.act === 'safari' && isSafari
+  const title = safariOk ? '已使用 Safari 打开本页' : s.t
+  const desc = safariOk ? '已检测到你正在 Safari 中，这一步已经满足，直接点下面的按钮进入下一步。' : s.d
   view.innerHTML = `
     ${bar(pct)}
     <p class="stepno">第 2 步 / 共 3 步 · ${conf.label}安装 · 第 ${i + 1} / ${conf.steps.length} 小步</p>
     <div class="card">
-      <h2>${s.t}</h2>
-      <span class="where">操作位置：${WHERE[os][i]}</span>
-      <p>${s.d}</p>
-      <div class="pointer"><b>①</b><span>现在只做这一件事：${s.t}</span></div>
+      <h2>${title}</h2>
+      <span class="where">操作位置：${safariOk ? '无需操作' : WHERE[os][i]}</span>
+      <p>${desc}</p>
+      <div class="pointer"><b>①</b><span>现在只做这一件事：${safariOk ? '点下面的按钮继续' : '按上面位置操作'}</span></div>
       ${s.act === 'install' && !deferred ? '<div class="illus">点下面的按钮继续；没有弹窗就展开「找不到这个按钮」</div>' : ''}
       ${s.act === 'lnk' ? '<div class="illus">点下面的按钮会直接开始下载快捷方式文件</div>' : ''}
-      ${s.act === 'safari' ? '<div class="illus">点下面的按钮会尝试跳到 Safari 打开本页</div>' : ''}
+      ${s.act === 'safari' && !isSafari ? '<div class="illus">点下面的按钮会尝试跳到 Safari；如果没跳过去，点右上角 ⋯ 选「在浏览器中打开」</div>' : ''}
       <details class="more"><summary>找不到这个按钮？</summary><p>${ALT[os]}</p></details>
       <div class="dots">${conf.steps.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
     </div>
@@ -217,7 +221,14 @@ function guide () {
     <button class="ghost" id="prev">${i ? '上一步' : '重新选择设备'}</button>`
   const next = () => { if (last) done(); else { i++; render() } }
   document.getElementById('next').onclick = () => {
-    if (s.act === 'safari') { trySafari(); setTimeout(next, 900); return }
+    if (s.act === 'safari') {
+      if (isSafari) { next(); return }
+      trySafari()
+      const b = document.getElementById('next')
+      if (b) b.textContent = '正在尝试跳转 Safari…没反应就点右上角 ⋯ →「在浏览器中打开」'
+      setTimeout(next, 1600)
+      return
+    }
     if (s.act === 'lnk') { downloadLnk(); setTimeout(next, 600); return }
     if (s.act === 'install' && deferred) {
       const d = deferred
