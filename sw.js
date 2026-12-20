@@ -1,12 +1,12 @@
-﻿'use strict'
+'use strict'
 // 春城寻境 · 离线缓存。修改资源后请更新 VERSION，让旧缓存自动失效。
-const VERSION = 'v1.8.0'
+const VERSION = 'v1.9.0'
 const CACHE = 'chuncheng-xunjing-' + VERSION
 
 const SHELL = [
   './', './index.html', './style.css', './app.js', './data.js', './photos.js', './icons.js',
   './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png',
-  './apple-touch-icon.png', './cr-summer.jpg', './cr-winter.jpg'
+  './apple-touch-icon.png', './app.ico', './download.html', './ChunchengXunjing.lnk', './cr-summer.jpg', './cr-winter.jpg'
 ]
 const ART = [
   'atlas', 'brand', 'portrait', 'park', 'garden', 'panorama',
