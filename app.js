@@ -1,4 +1,4 @@
-'use strict'
+﻿'use strict'
 const {sites,site,months,season,seasons,localMonth,progress,pieces}=Trip
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const html=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -10,9 +10,9 @@ const photoPick=(s,m=month)=>{const list=photosOf(s.id);if(!list.length)return n
 const photoSrc=(s,i=null)=>{const list=photosOf(s.id);if(!list.length)return null;return (i==null?list[0]:list[i%list.length]).src}
 const photoThumb=(s,i=0)=>{const p=photosOf(s.id)[i];return p?(p.th||p.src):null}
 const photoCredit=p=>'实景 · '+html(p?.lic||'CC')
-const shotFor=(s,cls='',i=0)=>{const src=photoThumb(s,i);return src?`<img src="${src}" class="${cls}" alt="${html(s.name+' 实景照片')}" loading="lazy" decoding="async">`:img(s.id,cls,s.name)}
+const shotFor=(s,cls='',i=0)=>{const src=photoThumb(s,i);return src?`<img src="${src}" class="${cls}" alt="${html(s.name+' 实景照片')}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`:img(s.id,cls,s.name)}
 const thumbFor=s=>shotFor(s,'thumb')
-const img=(name,cls='',alt='')=>`<img src="${assetPath(name)}" draggable="false" class="${cls}" alt="${html(alt)}" ${/terrain|welcome|cover|single/.test(cls)?'':'loading="lazy" '}decoding="async">`
+const img=(name,cls='',alt='')=>`<img src="${assetPath(name)}" draggable="false" class="${cls}" alt="${html(alt)}" ${/terrain|welcome|cover|single|landmark|photo/.test(cls)?'':'loading="lazy" '}decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`
 const motif=m=>img('motif'+season(m),'motif')
 const btn=(a,c,cls='',title='',attrs='')=>`<button type="button" data-act="${a}" class="${cls}" ${title?`aria-label="${title}" title="${title}"`:''} ${attrs}>${c}</button>`
 const ib=(a,i,t,cl='round',size=22)=>btn(a,icon(i,size),cl,t)
@@ -276,13 +276,13 @@ function clampCamera(){
 function photo(s,m=month,cls=''){
   const a=current(s,m),p=photoPick(s,m)
   if(!p)return `<div class="art ${s.id==='C01'?'lake-art':''} ${cls}" data-season="${season(m)}">${img(a.art,'',s.name+' '+a.title)}<small>${a.source}</small></div>`
-  return `<div class="art real ${cls}" data-season="${season(m)}"><img src="${p.src}" alt="${html(s.name+' '+a.title)}" loading="lazy" decoding="async"><small>${photoCredit(p)}</small></div>`
+  return `<div class="art real ${cls}" data-season="${season(m)}"><img src="${p.src}" alt="${html(s.name+' '+a.title)}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}"><small>${photoCredit(p)}</small></div>`
 }
 function shotTitle(p,i){const t=(p.title||'').replace(/^\s*(File|Image):/,'');return t?t:`实景照片 ${i+1}`}
 function gallery(s){
   const list=photosOf(s.id)
   if(!list.length)return '<p class="note">该景点暂无实景照片，仍以手绘插图代替。</p>'
-  return `<div class="gallery">${list.map((p,i)=>`<figure>${btn('view-photo:'+i,`<img src="${p.th||p.src}" alt="${html(s.name+' 实景照片 '+(i+1))}" loading="lazy" decoding="async">`,'shot',shotTitle(p,i))}<figcaption>${i+1} · ${html(p.lic||'CC')}</figcaption></figure>`).join('')}</div>
+  return `<div class="gallery">${list.map((p,i)=>`<figure>${btn('view-photo:'+i,`<img src="${p.th||p.src}" alt="${html(s.name+' 实景照片 '+(i+1))}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`,'shot',shotTitle(p,i))}<figcaption>${i+1} · ${html(p.lic||'CC')}</figcaption></figure>`).join('')}</div>
   <p class="credit">${icon('Camera',14)} ${list.length} 张实景照片 · 来源 ${html(window.PhotoInfo?.source||'Wikimedia Commons')} · 作者与许可见图片详情</p>`
 }
 function focusCard(){
@@ -517,7 +517,7 @@ function comparePage(){
   const pick=(k,v,other)=>`<label><select aria-label="${k==='pa'?'左侧':'右侧'}照片" data-compare="${k}">${list.map((p,i)=>`<option ${i===v?'selected':''} ${i===other?'disabled':''} value="${i}">实景照片 ${i+1}</option>`).join('')}</select>${html(shotTitle(list[v],v).slice(0,22))}</label>`
   return `<section class="scroll compare">${head}<div class="content">
     ${tabs(['双图对比','全部实景'])}
-    ${R.tab?`<div class="gallery">${list.map((p,i)=>`<figure>${btn('view-photo:'+i,`<img src="${p.th||p.src}" alt="${html(s.name+' 实景照片 '+(i+1))}" loading="lazy" decoding="async">`,'shot',shotTitle(p,i))}<figcaption>${i+1} · ${html(p.lic||'CC')}</figcaption></figure>`).join('')}</div>`:
+    ${R.tab?`<div class="gallery">${list.map((p,i)=>`<figure>${btn('view-photo:'+i,`<img src="${p.th||p.src}" alt="${html(s.name+' 实景照片 '+(i+1))}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`,'shot',shotTitle(p,i))}<figcaption>${i+1} · ${html(p.lic||'CC')}</figcaption></figure>`).join('')}</div>`:
     `<div class="pair">${pick('pa',a,b)}${pick('pb',b,a)}</div>
     <div class="split" style="--split:${R.split}%">
       <div class="art real"><img src="${list[b].src}" alt=""></div>
@@ -529,7 +529,7 @@ function comparePage(){
 }
 function immersive(){
   const s=chosen(),a=current(),list=photosOf(s.id),p0=list[0],p1=list[1]||p0,p2=list[2]||p0
-  const shot=p=>p?`<img src="${p.src}" alt="${html(s.name)}" loading="lazy" decoding="async">`:img(s.id,'single')
+  const shot=p=>p?`<img src="${p.src}" alt="${html(s.name)}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`:img(s.id,'single')
   return `<div class="immersion" style="--shift:${R.shift||0}px">
   <div class="parallax far">${p1?shot(p1):img('atlas')}</div>
   <div class="parallax mid">${p0?shot(p0).replace('<img','<img class="single"'):img(s.id,'single')}${btn('hot:1',icon('Plus'),'hot building','探索建筑')}</div>
@@ -810,7 +810,7 @@ async function loadCloudFeed(silent=true){
   if(feedBusy)return
   feedBusy=true
   try{
-    const res=await fetch('./feed.json?v=1.7.0',{cache:'no-store'})
+    const res=await fetch('./feed.json?v=1.7.1',{cache:'no-store'})
     if(!res.ok)throw new Error('status '+res.status)
     const data=await res.json()
     const list=(data.posts||[]).filter(p=>p&&p.id&&site(p.site))
@@ -862,7 +862,7 @@ function postCard(p){
   const mine=p.author===myName()
   return `<article class="post">
     <header><span class="pav">${html(p.author.slice(0,1))}</span><div><b>${html(p.author)}</b><small>${s.name} · ${p.month}月 · ${seasons[season(p.month)]}</small></div>${mine?ib('del-post:'+p.id,'Trash2','删除','plain'):''}</header>
-    ${btn('post:'+p.id,`<img src="${art.src}" alt="${s.name}" loading="lazy" decoding="async">`,'post-pic',s.name)}
+    ${btn('post:'+p.id,`<img src="${art.src}" alt="${s.name}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`,'post-pic',s.name)}
     <p>${html(p.text)}</p>
     <footer>
       ${btn('like:'+p.id,icon('Heart',18,p.liked?'filled':'')+p.likes,'pact','点赞')}
