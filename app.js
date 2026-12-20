@@ -1,4 +1,4 @@
-﻿'use strict'
+'use strict'
 const {sites,site,months,season,seasons,localMonth,progress,pieces}=Trip
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const html=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -159,6 +159,7 @@ function play(){
   refreshTime()
 }
 function render(){
+  if(window.ccxBoot)window.ccxBoot()
   document.body.dataset.season=season(month)
   document.body.classList.toggle('still',!db.motion)
   document.body.classList.toggle('smallmap',narrow())
