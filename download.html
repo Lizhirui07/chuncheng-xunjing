@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>下载春城寻境 AR</title>
+<meta name="theme-color" content="#0f5f55">
+<link rel="icon" href="./icon-192.png">
+<style>
+  :root{--ink:#123;--muted:#5b6f68;--brand:#0f5f55;--line:#dfeae5}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);
+    background:linear-gradient(170deg,#eef8f3,#e3f1ec 55%,#f6fbf8);min-height:100vh;padding:28px 18px 48px}
+  .wrap{max-width:680px;margin:0 auto}
+  .hero{display:flex;gap:16px;align-items:center;margin-bottom:22px}
+  .hero img{width:88px;height:88px;border-radius:22px;box-shadow:0 8px 22px #0f5f5533}
+  h1{font-size:26px;margin:0 0 4px;letter-spacing:.02em}
+  .sub{color:var(--muted);font-size:14px;margin:0}
+  .badge{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:999px;background:#0f5f551a;color:var(--brand);font-size:12px}
+  .install{width:100%;border:0;border-radius:16px;padding:16px;font-size:17px;font-weight:600;color:#fff;
+    background:linear-gradient(135deg,#12695c,#2a9c86);box-shadow:0 10px 24px #12695c33;cursor:pointer}
+  .install:disabled{opacity:.55;box-shadow:none}
+  .hint{text-align:center;color:var(--muted);font-size:13px;margin:10px 0 24px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 4px 14px #0f5f5510}
+  .card h2{font-size:16px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+  .card ol{margin:8px 0 0 18px;padding:0;color:#2b3d38;font-size:14.5px}
+  .card li{margin:5px 0}
+  .tag{font-size:12px;font-weight:500;color:#0f5f55;background:#0f5f5514;border-radius:8px;padding:1px 7px}
+  a.dl{display:inline-block;margin-top:12px;text-decoration:none;color:#0f5f55;font-weight:600;font-size:14px;
+    border:1px solid #0f5f5540;border-radius:12px;padding:9px 14px}
+  .foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+  .foot button,.foot a{flex:1;min-width:140px;text-align:center;text-decoration:none;border:1px solid var(--line);
+    background:#fff;color:#26443c;border-radius:14px;padding:12px;font-size:14.5px;cursor:pointer}
+  .note{color:var(--muted);font-size:12.5px;margin-top:18px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <img src="./icon-192.png" alt="春城寻境 AR 图标">
+    <div>
+      <h1>春城寻境 AR</h1>
+      <p class="sub">昆明四季景观 · 打卡寻境 · 实景讲解</p>
+      <span class="badge">v1.9.0 · 可离线使用</span>
+    </div>
+  </div>
+
+  <button class="install" id="installBtn">安装到这台设备</button>
+  <p class="hint" id="hint">手机上会添加主屏幕图标；电脑上会创建桌面应用。</p>
+
+  <div class="card">
+    <h2>安卓手机 <span class="tag">Chrome / Edge</span></h2>
+    <ol>
+      <li>点上面的「安装到这台设备」，或在浏览器菜单里选「安装应用」</li>
+      <li>桌面会出现「春城寻境 AR」图标，点开即全屏运行</li>
+      <li>第一次打开后照片会缓存，之后断网也能看</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>iPhone / iPad <span class="tag">Safari</span></h2>
+    <ol>
+      <li>用 Safari 打开本页，点底部分享按钮</li>
+      <li>选择「添加到主屏幕」，确认添加</li>
+      <li>从主屏幕图标进入即可全屏使用</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>Windows / Mac 电脑 <span class="tag">Edge / Chrome</span></h2>
+    <ol>
+      <li>用 Edge 或 Chrome 打开本页，点地址栏右侧的「安装」图标</li>
+      <li>或在页面右上角菜单里选「应用 → 安装此站点」</li>
+      <li>安装后会生成独立的桌面窗口与开始菜单图标</li>
+    </ol>
+    <a class="dl" href="./ChunchengXunjing.lnk" download>下载 Windows 桌面快捷方式</a>
+  </div>
+
+  <div class="foot">
+    <button id="copyBtn">复制本页链接</button>
+    <a href="./">返回应用</a>
+  </div>
+
+  <p class="note">说明：这是一个可安装的网页应用（PWA）。安装后图标、名称、全屏与离线缓存都会生效，不需要应用商店；照片与讲解内容都打包在应用里。</p>
+</div>
+
+<script>
+let deferred = null
+const btn = document.getElementById('installBtn')
+const hint = document.getElementById('hint')
+const ua = navigator.userAgent
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+
+if (standalone) {
+  btn.textContent = '已安装到本机'
+  btn.disabled = true
+  hint.textContent = '你正在以应用模式运行，可直接添加到桌面使用。'
+} else if (isIOS) {
+  btn.textContent = '按下方步骤添加到主屏幕'
+  btn.addEventListener('click', () => { hint.textContent = 'Safari：点底部分享按钮 → 添加到主屏幕。' })
+}
+
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault()
+  deferred = e
+  btn.disabled = false
+  btn.textContent = '安装到这台设备'
+})
+
+btn.addEventListener('click', async () => {
+  if (!deferred) return
+  deferred.prompt()
+  const { outcome } = await deferred.userChoice
+  deferred = null
+  btn.disabled = outcome !== 'accepted'
+  if (outcome === 'accepted') {
+    btn.textContent = '已开始安装'
+    hint.textContent = '安装完成后，请从桌面图标打开。'
+  }
+})
+
+addEventListener('appinstalled', () => {
+  btn.textContent = '已安装到本机'
+  btn.disabled = true
+  hint.textContent = '安装完成，可从桌面图标直接打开。'
+})
+
+document.getElementById('copyBtn').addEventListener('click', async () => {
+  const url = location.href.replace(/download\.html.*$/, '')
+  try {
+    await navigator.clipboard.writeText(url)
+    document.getElementById('copyBtn').textContent = '链接已复制'
+  } catch {
+    document.getElementById('copyBtn').textContent = url
+  }
+})
+</script>
+</body>
+</html>
