@@ -145,6 +145,12 @@ function setMonth(m,manual=true){
   if(manual){stopPlay();paused=false}
   if(month===m)return
   month=m;R.hot=null;R.photo=0
+  if(!manual&&R.type==='city'){
+    document.body.dataset.season=season(m)
+    const t=$('.timeline')
+    if(t)t.outerHTML=timeline()
+    return
+  }
   render()
 }
 function play(){
@@ -160,7 +166,7 @@ function render(){
   document.body.classList.toggle('smallmap',narrow())
   const type=R.type
   $('#app').className='view-'+type
-  $('#app').innerHTML=inMap()?mapPage()+timeline()+footer():type==='immerse'?immersive()+timeline():type==='detail'?details():type==='compare'?comparePage():type==='scan'?scanPage():type==='feed'?feedPage()+footer():type==='post'?postPage():personal()+footer()
+  $('#app').innerHTML=inMap()?mapPage()+timeline()+footer():type==='immerse'?immersive()+timeline():type==='detail'?details():type==='scan'?scanPage():type==='feed'?feedPage()+footer():type==='post'?postPage():personal()+footer()
   if(inMap())moveCamera(false)
   if(R.scroll&&$('.scroll'))$('.scroll').scrollTop=R.scroll
   paintModal()
@@ -228,7 +234,7 @@ function compass(){
 function tools(isPark){
   return `<div class="tools">
   ${btn(isPark?'filter':'layers',icon('Layers',24)+'<span>图层</span>','tool','管理图层')}
-  ${isPark?btn('compare',icon('SquareSplitHorizontal',22)+'<span>对比</span>','tool','实景对比'):btn('scan',icon('ScanQrCode',24)+'<span>AR 讲解</span>','tool','扫码讲解')}
+  ${btn('scan',icon('ScanQrCode',24)+'<span>AR 讲解</span>','tool','扫码或点击讲解')}
   </div>
   <div class="zoom"><div>${ib('zoom-in','Plus','放大','')}${ib('zoom-out','Minus','缩小','')}</div>${ib('locate','LocateFixed','回到位置','round locate',23)}</div>`
 }
@@ -291,7 +297,7 @@ function focusCard(){
     <div class="handle"></div>
     <div class="card-title"><h2>${s.name}</h2><b>${month}月</b><small>${icon('MapPin',14)} 距离待核验</small>${heart(s)}</div>
     <div class="card-info">${btn('photo:'+month,photo(s),'preview','预览图片')}${btn('detail','<strong>'+a.title+'</strong><p>'+a.copy+'</p>','intro')}</div>
-    <div class="card-actions">${secondary('compare','实景对比','SquareSplitHorizontal')}${primary('detail','查看详情','BookOpen')}${secondary('nav','导航','Navigation')}</div>
+    <div class="card-actions">${primary('detail','查看详情','BookOpen')}${secondary('nav','导航','Navigation')}</div>
   </article>`
 }
 // 园内图和点位
@@ -502,7 +508,7 @@ function details(){
     <div class="actions">${primary('park','园内导览','Map')}${secondary('nav','导航','Navigation')}</div>
     <h3>推荐路线</h3><p>游览路径尚未核验，可先查看园内点位。</p>
     <h3>同区景点</h3>${searchRows(sites.filter(t=>t!==s&&t.district===s.district).map(s=>({s,m:month})))||'<p>暂无同区景点</p>'}`:
-    `<h2>${a.title}</h2><p>${a.copy}</p><div class="actions">${secondary('compare','实景对比','SquareSplitHorizontal')}${primary('immerse','沉浸体验','Sparkles')}</div>
+    `<h2>${a.title}</h2><p>${a.copy}</p><div class="actions">${primary('immerse','沉浸体验','Sparkles')}</div>
     <h3>实景图集</h3>${gallery(s)}
     <h3>${science()[0]}</h3><p>${science()[1]}</p>
     <h3>景点故事</h3><p>${s.id==='C01'?'沿湖寻访九龙池。相传这里曾有九处泉眼，翠湖因而也有了“九龙池”的旧称。':s.copy}</p>
@@ -510,23 +516,6 @@ function details(){
     </section></div>`
 }
 const mainMonths=[4,7,10,12]
-function comparePage(){
-  const s=chosen(),list=photosOf(s.id),head=header(s.name+' · 实景对比')
-  if(list.length<2)return `<section class="scroll compare">${head}<div class="content">${photo(s)}<p>该景点目前只有 1 张实景照片，可在详情页图集查看。</p>${primary('detail','回到详情','BookOpen')}</div></section>`
-  const a=R.pa??0,b=R.pb??1
-  const pick=(k,v,other)=>`<label><select aria-label="${k==='pa'?'左侧':'右侧'}照片" data-compare="${k}">${list.map((p,i)=>`<option ${i===v?'selected':''} ${i===other?'disabled':''} value="${i}">实景照片 ${i+1}</option>`).join('')}</select>${html(shotTitle(list[v],v).slice(0,22))}</label>`
-  return `<section class="scroll compare">${head}<div class="content">
-    ${tabs(['双图对比','全部实景'])}
-    ${R.tab?`<div class="gallery">${list.map((p,i)=>`<figure>${btn('view-photo:'+i,`<img src="${p.th||p.src}" alt="${html(s.name+' 实景照片 '+(i+1))}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`,'shot',shotTitle(p,i))}<figcaption>${i+1} · ${html(p.lic||'CC')}</figcaption></figure>`).join('')}</div>`:
-    `<div class="pair">${pick('pa',a,b)}${pick('pb',b,a)}</div>
-    <div class="split" style="--split:${R.split}%">
-      <div class="art real"><img src="${list[b].src}" alt=""></div>
-      <div class="art real"><img src="${list[a].src}" alt=""></div>
-      <div class="divider">${icon('MoveHorizontal')}</div>
-      <input type="range" aria-label="拖动对比" min="5" max="95" value="${R.split}" id="split">
-    </div><p class="note">两张都是实景照片，左右拖动可对比同一景点的不同视角。</p>`}
-    </div></section>`
-}
 function immersive(){
   const s=chosen(),a=current(),list=photosOf(s.id),p0=list[0],p1=list[1]||p0,p2=list[2]||p0
   const shot=p=>p?`<img src="${p.src}" alt="${html(s.name)}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`:img(s.id,'single')
@@ -1334,7 +1323,6 @@ function act(key){
     case 'view-photo':openModal('photo-view',{i:j});break
     case 'favorite':toggleFavorite(b,+c);break
     case 'detail':case 'immerse':go(a,{id:R.id});break
-    case 'compare':go(a,{id:R.id,a:month,b:(month+5)%12+1,split:50});break
     case 'park':park(R.id);break
     case 'point':showPoint(j);break
     case 'simulate':modal.ready=true;modal.sample={time:Date.now(),accuracy:5,distance:12};paintModal();break
@@ -1528,7 +1516,6 @@ document.addEventListener('input',e=>{
   if(id==='category')R.form.category=value
   if(id==='nick')R.name=value
   if(id==='bio')R.bio=value
-  if(id==='split'){R.split=+value;$('.split').style.setProperty('--split',value+'%')}
 })
 document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.isComposing)return
@@ -1539,8 +1526,7 @@ document.addEventListener('keydown',e=>{
   }
 })
 document.addEventListener('change',e=>{
-  const {id,value,files,dataset}=e.target
-  if(dataset.compare){R[dataset.compare]=+value;render()}
+  const {id,value,files}=e.target
   if(id==='date'){R.date=value;render()}
   if(id==='images'||id==='avatar')importImages([...files],id==='avatar')
   if(id==='post-photo'&&files[0])pickPostPhoto(files[0])
