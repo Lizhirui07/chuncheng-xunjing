@@ -1,6 +1,6 @@
 'use strict'
 // 春城寻境 · 离线缓存。修改资源后请更新 VERSION，让旧缓存自动失效。
-const VERSION = 'v1.3.0'
+const VERSION = 'v1.4.0'
 const CACHE = 'chuncheng-xunjing-' + VERSION
 
 const SHELL = [
@@ -15,6 +15,7 @@ const ART = [
   'C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10',
   'C11', 'C12', 'C13', 'C14', 'C15', 'C16', 'C17', 'C18', 'C19', 'C20'
 ].map(n => './' + n + '.webp')
+const PARK = Array.from({ length: 20 }, (_, i) => './photos/park-C' + String(i + 1).padStart(2, '0') + '.jpg')
 
 // 缩略图先缓存，原图在浏览时按需缓存
 async function photoThumbs() {
@@ -30,7 +31,7 @@ async function photoThumbs() {
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE)
-    await Promise.allSettled([...SHELL, ...ART].map(url => cache.add(url)))
+    await Promise.allSettled([...SHELL, ...ART, ...PARK].map(url => cache.add(url)))
     const thumbs = await photoThumbs()
     await Promise.allSettled(thumbs.map(url => cache.add(url)))
     await self.skipWaiting()
