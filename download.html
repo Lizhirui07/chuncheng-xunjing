@@ -59,7 +59,7 @@
     <div>
       <h1>下载春城寻境 AR</h1>
       <p class="sub">按你的设备，一步一步装好</p>
-      <span class="badge">v1.9.8 · 安装后可离线使用</span>
+      <span class="badge">v1.9.9 · 安装后可离线使用</span>
     </div>
   </div>
 
@@ -86,9 +86,10 @@ const OS = {
   ios: {
     label: 'iPhone / iPad', tag: 'Safari',
     steps: [
-      { t: '必须用 Safari 打开本页', d: '微信、QQ 内置浏览器无法添加。点下面的按钮直接跳到 Safari 打开本页。', act: 'safari' },
-      { t: '一键安装到主屏幕', d: '点下面的按钮会直接弹出系统安装面板。面板第一排图标往右滑到最后，或点最右的「查看更多」，里面选「添加到主屏幕」→ 右上角「添加」，图标就出现在主屏幕。', act: 'share' },
-      { t: '回到主屏幕确认', d: '看到「春城寻境 AR」的图标就装好了，点开是全屏应用，断网也能看已缓存的照片。' }
+      { t: '必须用 Safari 打开本页', d: '微信、QQ、夸克、UC 等内置浏览器没有「添加到主屏幕」。点下面的按钮跳到 Safari 打开本页。', act: 'safari' },
+      { t: '点屏幕底部中间的「分享」按钮', d: '就是方框里一个向上箭头的按钮，在 Safari 底部工具栏正中间。点错面板就会没有「添加到主屏幕」。' },
+      { t: '在面板里选「添加到主屏幕」', d: '第一排没看到就点最右边的「查看更多」，或把那一排图标向左滑到底；图标是一个加号方块。' },
+      { t: '点右上角「添加」', d: '回到主屏幕就能看到「春城寻境 AR」图标，点开即全屏应用，断网也能看已缓存的照片。' }
     ]
   },
   windows: {
@@ -123,6 +124,16 @@ const detect = /Android/i.test(ua) ? 'android'
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 // 只有真 Safari 才有「添加到主屏幕」，其它 App 内置浏览器 / 第三方壳一律按不支持处理
 const isSafari = /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|MicroMessenger|QQ\/|Quark|UCBrowser|UCWEB|MQQBrowser|Sogou|baiduboxapp|DingTalk|Weibo|AlipayClient/i.test(ua)
+const inApp = /MicroMessenger/i.test(ua) ? '微信'
+  : /Quark/i.test(ua) ? '夸克'
+  : /UCBrowser|UCWEB/i.test(ua) ? 'UC'
+  : /MQQBrowser|QQ\//i.test(ua) ? 'QQ'
+  : /Sogou/i.test(ua) ? '搜狗'
+  : /baiduboxapp/i.test(ua) ? '百度'
+  : /Weibo/i.test(ua) ? '微博'
+  : /DingTalk/i.test(ua) ? '钉钉'
+  : /AlipayClient/i.test(ua) ? '支付宝'
+  : ''
 
 // 已经在 Safari 里打开：跳过所有说明，直接出示一键安装按钮
 if (detect === 'ios' && isSafari) { os = 'ios'; i = startIndex('ios'); jumped = true }
@@ -162,25 +173,12 @@ function openApp () {
   location.href = u
 }
 
-// iOS 没有安装 API，但可以直接调起系统面板（面板里就是「添加到主屏幕」）
-async function shareInstall () {
-  const url = location.href.replace(/download\.html.*$/, '')
-  if (!navigator.share) return 'unsupported'
-  try {
-    await navigator.share({ title: '春城寻境 AR', text: '昆明二十景 · 四季寻境', url })
-    return 'ok'
-  } catch (e) {
-    return e && e.name === 'AbortError' ? 'cancel' : 'unsupported'
-  }
-}
-
 async function copyLink () {
   const url = location.href.replace(/download\.html.*$/, '')
   try { await navigator.clipboard.writeText(url); return true } catch { return false }
 }
 
 function btnLabel (s, last) {
-  if (s.act === 'share') return '一键安装到主屏幕'
   if (s.act === 'install') {
     if (deferred) return os === 'ios' ? '一键安装到主屏幕' : '立即安装到这台设备'
     if (os === 'android') return '复制链接，用 Chrome 打开'
@@ -209,19 +207,22 @@ function select () {
           <span>${v.label} ${k === detect ? '<span class="tag">可能是这台</span>' : ''}</span>
           <small>${v.tag}</small>
         </button>`).join('')}
-    </div>`
+    </div>
+    ${detect === 'ios' && !isSafari ? `<div class="card" style="border-color:#f3c9c0;background:#fff8f6">
+      <p style="margin:0;color:#a3402a"><b>你现在在${inApp || '非 Safari 浏览器'}里打开本页。</b>${inApp || '这个浏览器'}没有「添加到主屏幕」，点 iPhone 那一项后会带你跳到 Safari，只有 Safari 才能把图标装到主屏幕。</p>
+    </div>` : ''}`
   view.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { os = b.dataset.os; i = startIndex(os); jumped = i > 0; render() })
 }
 
 const WHERE = {
   android: ['浏览器顶部地址栏', '本页下方的大按钮', '浏览器右上角 ⋮ 菜单里', '手机主屏幕（桌面）'],
-  ios: ['Safari 顶部地址栏', '本页下方的一键安装按钮', '底部弹出面板的「添加到主屏幕」'],
+  ios: ['Safari 顶部地址栏', '屏幕底部工具栏正中间', '面板里那排图标；没有就点最右的「查看更多」', '弹窗右上角「添加」'],
   windows: ['浏览器顶部地址栏', '地址栏最右侧的安装小图标', '弹出的安装小窗里', '本页下方的下载按钮'],
   mac: ['浏览器顶部地址栏', '地址栏右侧，或菜单栏「文件」', '弹出的安装小窗里', '启动台 / 程序坞']
 }
 const ALT = {
   android: '找不到「安装应用」？在 Chrome 里点 ⋮ → 「添加到主屏幕」，效果一样；若菜单里两者都没有，说明该浏览器不支持安装，请复制本页链接，用 Chrome 打开。',
-  ios: '面板里没有「添加到主屏幕」？它通常在面板最右边，点「查看更多」就能看到；也可以在那排图标上向左滑动。选「添加到主屏幕」后，点右上角「添加」。若整块面板都没有这一项，说明当前不是 Safari，请先回到 Safari 再点一次。',
+  ios: '找不到分享按钮？先确认顶部地址栏是 Safari（不是微信、夸克、UC）。Safari 底部工具栏被隐藏时，向上轻扫屏幕底部即可出现。面板里没有「添加到主屏幕」时，点最右的「查看更多」，或把图标那排向左滑到底。',
   windows: '找不到安装图标？在 Edge 里点「…」→「应用」→「安装此站点」；Chrome 点「⋮」→「投放、保存和分享」→「安装页面为应用」。也可以直接用下面的下载按钮拿到桌面快捷方式。',
   mac: 'Safari 里没有安装项时，用菜单栏「文件」→「添加到程序坞」；Chrome 则是「⋮」→「投放、保存和分享」→「安装页面为应用」。'
 }
@@ -246,14 +247,13 @@ function guide () {
   view.innerHTML = `
     ${bar(pct)}
     <p class="stepno">第 2 步 / 共 3 步 · ${conf.label}安装 · 第 ${i + 1} / ${conf.steps.length} 小步</p>
-    ${jumped && i === startIndex(os) ? `<p class="stepno" style="color:#12695c;font-weight:600">已检测到${os === 'ios' ? ' Safari' : '可安装的浏览器'}，可以直接一键安装</p>` : ''}
+    ${jumped && i === startIndex(os) ? `<p class="stepno" style="color:#12695c;font-weight:600">已检测到${os === 'ios' ? ' Safari，已跳到这一步' : '可安装的浏览器，可以直接一键安装'}</p>` : ''}
     <div class="card">
       <h2>${title}</h2>
       <span class="where">操作位置：${safariOk ? '无需操作' : WHERE[os][i]}</span>
       <p>${desc}</p>
-      <div class="pointer"><b>①</b><span>现在只做这一件事：${safariOk ? '点下面的按钮继续' : s.act === 'install' && deferred ? '点下面的一键安装按钮' : s.act === 'share' ? '点下面的一键安装按钮' : '按上面位置操作'}</span></div>
+      <div class="pointer"><b>①</b><span>现在只做这一件事：${safariOk ? '点下面的按钮继续' : s.act === 'install' && deferred ? '点下面的一键安装按钮' : '按上面位置操作'}</span></div>
       ${s.act === 'install' && !deferred ? '<div class="illus">点下面的按钮继续；没有弹窗就展开「找不到这个按钮」</div>' : ''}
-      ${s.act === 'share' ? '<div class="illus">面板弹出后：图标那排向右滑到底 或 点「查看更多」→「添加到主屏幕」→ 右上角「添加」</div>' : ''}
       ${s.act === 'lnk' ? '<div class="illus">点下面的按钮会直接开始下载快捷方式文件</div>' : ''}
       ${s.act === 'safari' && !isSafari ? '<div class="illus">点下面的按钮会尝试跳到 Safari；如果没跳过去，点右上角 ⋯ 选「在浏览器中打开」</div>' : ''}
       <details class="more"><summary>找不到这个按钮？</summary><p>${ALT[os]}</p></details>
@@ -263,14 +263,6 @@ function guide () {
     <button class="ghost" id="prev">${i && !(jumped && i === startIndex(os)) ? '上一步' : '重新选择设备'}</button>`
   const next = () => { if (last) done(); else { i++; render() } }
   document.getElementById('next').onclick = () => {
-    if (s.act === 'share') {
-      shareInstall().then(r => {
-        if (r === 'ok') { done(); return }
-        const b = document.getElementById('next')
-        if (b) b.textContent = '没装好？点这里重开面板（里面选「查看更多」→「添加到主屏幕」）'
-      })
-      return
-    }
     if (s.act === 'safari') {
       if (isSafari) { next(); return }
       trySafari()
