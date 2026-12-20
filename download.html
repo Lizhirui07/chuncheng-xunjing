@@ -53,7 +53,7 @@
     <div>
       <h1>下载春城寻境 AR</h1>
       <p class="sub">按你的设备，一步一步装好</p>
-      <span class="badge">v1.9.1 · 安装后可离线使用</span>
+      <span class="badge">v1.9.2 · 安装后可离线使用</span>
     </div>
   </div>
 
@@ -80,7 +80,7 @@ const OS = {
   ios: {
     label: 'iPhone / iPad', tag: 'Safari',
     steps: [
-      { t: '必须用 Safari 打开本页', d: '微信、QQ 内置浏览器无法添加。点右上角「…」→「在浏览器中打开」，再确认是 Safari。' },
+      { t: '必须用 Safari 打开本页', d: '微信、QQ 内置浏览器无法添加。点下面的按钮直接跳到 Safari 打开本页。', act: 'safari' },
       { t: '点屏幕底部中间的「分享」按钮', d: '就是方框里一个向上箭头的按钮，在底部工具栏正中间。' },
       { t: '在列表里找到「添加到主屏幕」', d: '需要往下滑一点才能看到，图标是一个加号方块。' },
       { t: '右上角点「添加」', d: '回到主屏幕就能看到图标，点开即全屏使用，断网也能看已缓存的照片。' }
@@ -120,6 +120,32 @@ const standalone = matchMedia('(display-mode: standalone)').matches || navigator
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; if (os) render() })
 addEventListener('appinstalled', () => { done() })
 
+function downloadLnk () {
+  const a = document.createElement('a')
+  a.href = './ChunchengXunjing.lnk'
+  a.download = 'ChunchengXunjing.lnk'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+
+function trySafari () {
+  const u = location.href.replace(/^https?:\/\//, 'https://')
+  location.href = 'x-safari-' + u
+}
+
+function openApp () {
+  const u = location.href.replace(/download\.html.*$/, '')
+  location.href = u
+}
+
+function btnLabel (s, last) {
+  if (s.act === 'install') return deferred ? '立即安装到这台设备' : (last ? '我已完成，查看结果' : '这一步做好了，下一步')
+  if (s.act === 'lnk') return '下载桌面快捷方式'
+  if (s.act === 'safari') return '用 Safari 打开本页'
+  return last ? '我已完成，查看结果' : '这一步做好了，下一步'
+}
+
 function bar (pct) { return `<div class="bar"><i style="width:${pct}%"></i></div>` }
 
 function select () {
@@ -151,23 +177,26 @@ function guide () {
     <div class="card">
       <h2>${s.t}</h2>
       <p>${s.d}</p>
-      ${s.act === 'install' && deferred ? '<button class="big" id="go" style="margin-top:14px">立即安装</button>' : ''}
-      ${s.act === 'install' && !deferred ? '<div class="illus">没看到安装按钮？用浏览器菜单 →「应用 / 安装此站点」</div>' : ''}
-      ${s.act === 'lnk' ? '<a class="dl" href="./ChunchengXunjing.lnk" download>下载 Windows 桌面快捷方式</a>' : ''}
+      ${s.act === 'install' && !deferred ? '<div class="illus">点下面的按钮继续；如果没有弹窗，用浏览器菜单 →「应用 / 安装此站点」</div>' : ''}
+      ${s.act === 'lnk' ? '<div class="illus">点下面的按钮会直接下载快捷方式文件</div>' : ''}
+      ${s.act === 'safari' ? '<div class="illus">点下面的按钮会尝试跳转 Safari 打开</div>' : ''}
       <div class="dots">${conf.steps.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
     </div>
-    <button class="big" id="next">${last ? '我已完成，查看结果' : '这一步做好了，下一步'}</button>
+    <button class="big" id="next">${btnLabel(s, last)}</button>
     <button class="ghost" id="prev">${i ? '上一步' : '重新选择设备'}</button>`
-  if (deferred) {
-    const go = document.getElementById('go')
-    if (go) go.onclick = async () => {
-      deferred.prompt()
-      const { outcome } = await deferred.userChoice
+  const next = () => { if (last) done(); else { i++; render() } }
+  document.getElementById('next').onclick = () => {
+    if (s.act === 'safari') { trySafari(); setTimeout(next, 900); return }
+    if (s.act === 'lnk') { downloadLnk(); setTimeout(next, 600); return }
+    if (s.act === 'install' && deferred) {
+      const d = deferred
       deferred = null
-      if (outcome === 'accepted') done(); else render()
+      d.prompt()
+      d.userChoice.then(r => { if (r.outcome === 'accepted') done(); else next() }).catch(next)
+      return
     }
+    next()
   }
-  document.getElementById('next').onclick = () => { if (last) done(); else { i++; render() } }
   document.getElementById('prev').onclick = () => { if (i) { i--; render() } else { os = null; render() } }
 }
 
@@ -178,10 +207,11 @@ function done () {
     <div class="card">
       <div class="ok">✔ 安装流程已完成</div>
       <p>现在应该能在桌面（手机主屏幕 / 电脑桌面或开始菜单）看到「春城寻境 AR」图标。点开就是全屏应用，第一次打开稍等几秒让照片缓存完成。</p>
-      <a class="dl" href="./" style="margin-top:14px">打开春城寻境 AR</a>
+      <button class="big" id="openApp" style="margin-top:14px">立即打开春城寻境 AR</button>
       ${os === 'windows' ? '<a class="dl" href="./ChunchengXunjing.lnk" download>还没图标？下载桌面快捷方式</a>' : ''}
     </div>
     <button class="ghost" id="again">换一台设备安装</button>`
+  document.getElementById('openApp').onclick = openApp
   document.getElementById('again').onclick = () => { os = null; i = 0; render() }
 }
 
