@@ -339,13 +339,19 @@ select,input[type=date],.edit-form input:not([hidden]),textarea{background:white
 .divider{position:absolute;top:0;height:100%;width:3px;background:white;left:var(--split);box-shadow:var(--shadow)}
 .divider svg{position:absolute;left:50%;top:50%;width:42px;height:42px;background:white;transform:translate(-50%,-50%);padding:9px;border-radius:50%;box-shadow:var(--shadow)}
 .split input{position:absolute;inset:0 5%;width:90%;height:100%;opacity:0;cursor:ew-resize;margin:0}
-.immersion{cursor:ew-resize}
-.parallax{position:absolute;inset:0 -12%;pointer-events:none;transform:translateX(calc(var(--shift)*.1))}
+.immersion{cursor:move;perspective:1150px;perspective-origin:50% 46%;background:#0d1b17}
+.immersion .scene{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform;transform:rotateY(calc(var(--tx,0)*-3.2deg)) rotateX(calc(var(--ty,0)*2.4deg))}
+.parallax{position:absolute;inset:-10%;pointer-events:none;transform-style:preserve-3d;will-change:transform}
 .parallax>img{height:100%;width:100%;object-fit:cover;object-position:66% center}
-.parallax.mid{transform:translateX(calc(var(--shift)*.3))}
+.parallax.far{transform:translate3d(calc(var(--shift,0px)*.05 + var(--tx,0)*-16px),calc(var(--ty,0)*-12px),-360px) scale(1.42);filter:saturate(.88) brightness(.96)}
+.parallax.mid{transform:translate3d(calc(var(--shift,0px)*.3 + var(--tx,0)*13px),calc(var(--ty,0)*9px),10px)}
 .parallax.mid>img:not(.single){mask-image:linear-gradient(transparent 6%,black 26%)}
-.parallax.mid .single{height:65%;width:auto;max-width:80vw;margin:13dvh auto 0;object-fit:contain}
-.parallax.near{transform:translateX(calc(var(--shift)*.55))}
+.parallax.mid .single{height:65%;width:auto;max-width:80vw;margin:13dvh auto 0;object-fit:contain;filter:drop-shadow(0 30px 50px rgba(0,0,0,.35))}
+.parallax.near{transform:translate3d(calc(var(--shift,0px)*.55 + var(--tx,0)*34px),calc(var(--ty,0)*24px),170px)}
+.depth-glow{position:absolute;inset:0;pointer-events:none;transform:translateZ(240px);background:radial-gradient(60% 45% at 50% 38%,rgba(255,248,226,.22),rgba(255,248,226,0) 70%);mix-blend-mode:screen}
+@keyframes immFloat{0%,100%{transform:translateY(0) rotate(3deg)}50%{transform:translateY(-10px) rotate(3deg)}}
+.immersion .near-shot{animation:immFloat 7s ease-in-out infinite}
+body.still .immersion .near-shot{animation:none}
 .hot{pointer-events:auto;position:absolute;color:var(--green)}
 .hot.building,.object i{background:#fffdf3;border:2px solid white;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;box-shadow:0 0 0 7px #fff7}
 .hot.building{left:67%;top:39%}
