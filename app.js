@@ -916,12 +916,19 @@ async function fetchJson(url,ms=6500){
 }
 async function placeName(lat,lon){
   const ph=await fetchJson('https://photon.komoot.io/reverse?limit=1&lat='+lat+'&lon='+lon)
-  const f=ph&&ph.features&&ph.features[0]
+  const feats=(ph&&ph.features)||[]
+  const haveName=f=>!!(f.properties&&f.properties.name)
+  const poi=f=>{
+    const k=f.properties&&f.properties.osm_key
+    return !!k&&['building','amenity','university','school','office','shop','tourism','leisure','historic'].includes(k)
+  }
+  const f=feats.find(x=>haveName(x)&&poi(x))||feats.find(haveName)
   if(f){
     const p=f.properties||{}
-    const main=p.name||p.street||p.locality||p.district||''
-    const area=(p.district&&p.district!==main)?p.district:(p.city||'')
-    const name=[main,area].filter(Boolean).join(' · ')
+    const parts=[p.name]
+    if(p.street&&p.street!==p.name)parts.push(p.street)
+    if(p.district&&p.district!==p.name&&p.district!==p.street)parts.push(p.district)
+    const name=parts.filter(Boolean).slice(0,3).join(' · ')
     if(name)return name
   }
   const os=await fetchJson('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=zh-CN&lat='+lat+'&lon='+lon)
@@ -951,7 +958,7 @@ function locatePlace(){
     const name=await placeName(lat,lon)
     R.locating=false
     if(!name){R.locateFailed=true;render();toast('已定位，但没查到地名，可手动填写');return}
-    R.form.geo={name,time:Date.now(),accuracy:acc}
+    R.form.geo={name,time:Date.now(),accuracy:acc,lat,lon}
     render();toast('已记录地点：'+name)
   })
 }
@@ -960,7 +967,7 @@ function markLocation(m){
   const acc=m.geo&&m.geo.accuracy?m.geo.accuracy:0
   const accText=acc?(acc>=1000?'精度约 '+(acc/1000).toFixed(1)+' 公里':'精度约 '+acc+' 米'):''
   const state=R.locating?'正在获取精确定位…':(name?html(name):'未识别到地点')
-  const sub=R.locating?'请允许浏览器使用定位，约需几秒':(name?['地点 · '+stamp(m.geo.time),accText].filter(Boolean).join(' · '):'允许定位后会自动识别')
+  const sub=R.locating?'请允许浏览器使用定位，约需几秒':(name?['地点 · '+stamp(m.geo.time),accText,'地名来自 OpenStreetMap'].filter(Boolean).join(' · ')+(acc>1000?'（精度较低，可能不是当前位置）':''):'允许定位后会自动识别')
   const acts=R.locating?'':
     (ib('relocate','LocateFixed','重新识别')+btn('place',icon('Pencil',17)+'手动填写','text-btn'))
   return `<div class="mark-location">${img('atlas')}<div>${icon('MapPin',18)}${state}<small>${sub}</small></div>${acts}</div>`
