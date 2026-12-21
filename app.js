@@ -58,6 +58,7 @@ function leave(){
   stopPlay()
   stopCamera()
   stopSpeak()
+  stopImmersive()
   R.ar=null;arHold=false
   if(R.type==='feedback')persistFeedback()
   R.scroll=$('.scroll')?.scrollTop||0
@@ -169,6 +170,7 @@ function render(){
   $('#app').className='view-'+type
   $('#app').innerHTML=inMap()?mapPage()+timeline()+footer():type==='immerse'?immersive()+timeline():type==='detail'?details():type==='scan'?scanPage():personal()+footer()
   if(inMap())moveCamera(false)
+  if(R.type==='immerse')bindImmersive()
   if(R.scroll&&$('.scroll'))$('.scroll').scrollTop=R.scroll
   paintModal()
 }
@@ -530,13 +532,61 @@ function immersive(){
   const s=chosen(),a=current(),list=photosOf(s.id),p0=list[0],p1=list[1]||p0,p2=list[2]||p0
   const shot=p=>p?`<img src="${p.src}" alt="${html(s.name)}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`:img(s.id,'single')
   return `<div class="immersion" style="--shift:${R.shift||0}px">
+  <div class="scene">
   <div class="parallax far">${p1?shot(p1):img('atlas')}</div>
   <div class="parallax mid">${p0?shot(p0).replace('<img','<img class="single"'):img(s.id,'single')}${btn('hot:1',icon('Plus'),'hot building','探索建筑')}</div>
   ${particles()}
   <div class="parallax near">${p2?`<span class="near-shot">${shot(p2)}<i class="near-tag">${a.title}</i></span><i class="near-plus">${icon('Plus')}</i>`:btn('hot:2',motif(month)+'<i>'+icon('Plus')+'</i>','hot object','探索季节')}${btn('hot:2',icon('Plus'),'near-hit','再看一张')}</div>
+  <i class="depth-glow"></i>
+  </div>
   <div class="top-left">${back()}<span class="imm-name">${s.name} · ${a.title}</span></div>
-  <span class="art-note">实景照片 · 分层呈现</span>
+  <span class="art-note">实景照片 · 3D 分层 · 拖动或倾斜手机看纵深</span>
   ${R.hot?`<div class="hot-note">${ib('hot:0','X','收起','')}<h3>${R.hot===2?science()[0]:s.name}</h3><p>${R.hot===2?science()[1]:s.copy}</p></div>`:''}</div>`
+}
+// 沉浸体验：三层照片按 Z 轴分层，跟随指针/陀螺仪产生视差，静置时缓慢漂移
+let immRaf=0,immHandlers=null,immTarget={x:0,y:0},immCur={x:0,y:0},immLast=0
+function stopImmersive(){
+  if(immRaf){cancelAnimationFrame(immRaf);immRaf=0}
+  if(immHandlers){
+    const {el,onMove,onTilt}=immHandlers
+    try{el.removeEventListener('pointermove',onMove)}catch{}
+    try{removeEventListener('deviceorientation',onTilt)}catch{}
+    immHandlers=null
+  }
+}
+function bindImmersive(){
+  stopImmersive()
+  const el=$('.immersion')
+  if(!el)return
+  immTarget={x:0,y:0};immCur={x:0,y:0};immLast=performance.now()
+  const clamp=v=>Math.max(-1,Math.min(1,v))
+  const onMove=e=>{
+    const r=el.getBoundingClientRect()
+    if(!r.width||!r.height)return
+    immTarget.x=clamp(((e.clientX-r.left)/r.width-.5)*2)
+    immTarget.y=clamp(((e.clientY-r.top)/r.height-.5)*2)
+    immLast=performance.now()
+  }
+  const onTilt=e=>{
+    if(e.gamma==null&&e.beta==null)return
+    immTarget.x=clamp((e.gamma||0)/26)
+    immTarget.y=clamp(((e.beta||0)-45)/30)
+    immLast=performance.now()
+  }
+  el.addEventListener('pointermove',onMove)
+  addEventListener('deviceorientation',onTilt)
+  immHandlers={el,onMove,onTilt}
+  const loop=t=>{
+    const idle=t-immLast>2200
+    const tx=clamp(immTarget.x+(idle?Math.sin(t*.00055)*.55:0))
+    const ty=clamp(immTarget.y+(idle?Math.cos(t*.00043)*.4:0))
+    immCur.x+=(tx-immCur.x)*.07
+    immCur.y+=(ty-immCur.y)*.07
+    el.style.setProperty('--tx',immCur.x.toFixed(3))
+    el.style.setProperty('--ty',immCur.y.toFixed(3))
+    immRaf=requestAnimationFrame(loop)
+  }
+  immRaf=requestAnimationFrame(loop)
 }
 // AR 实景讲解：相机实时画面 + 插画叠加 + 多点讲解 + 语音 + 合影
 let arHold=false,speaking=null,arTilt={x:0,y:0},arGyroBound=false
