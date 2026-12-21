@@ -169,6 +169,8 @@ function render(){
   $('#app').className='view-'+type
   $('#app').innerHTML=inMap()?mapPage()+timeline()+footer():type==='immerse'?immersive()+timeline():type==='detail'?details():type==='scan'?scanPage():personal()+footer()
   if(inMap())moveCamera(false)
+  // 进入标记页后自动识别一次地点，失败则等用户重试
+  if(R.type==='mark'&&R.form&&!R.form.geo&&!R.locating&&!R.locateFailed)setTimeout(locatePlace,320)
   if(R.scroll&&$('.scroll'))$('.scroll').scrollTop=R.scroll
   paintModal()
 }
@@ -429,11 +431,11 @@ function paintModal(){
     case 'view-image':title='照片预览';body='<img class="picture" src="'+modal.src+'" alt="照片">';cls='viewer';break
     case 'locate':title='使用当前位置';body='<p>用于在示意地图上查看大致位置。仅在本设备使用，地图不用于导航。</p><div class="actions">'+secondary('back','暂不使用')+primary('grant-location','请求定位','LocateFixed')+'</div>';break
     case 'loc-error':title='未能获取位置';body='<p>请允许浏览器使用定位，或稍后重试。仍可浏览地图、收藏和保存文字。</p><div class="actions">'+secondary('back','知道了')+primary('grant-location','重试')+'</div>';break
-    case 'place':title='添加地点';body=`<p>用具体地点记录这条足迹，例如「云南大学（呈贡校区）格物楼」。</p>
-      <input id="place-input" class="place-input" maxlength="40" placeholder="例如：云南大学（呈贡校区）格物楼" value="${html(R.form?.geo?.name||'')}">
+    case 'place-manual':title='地点没识别准确？';body=`<p>自动识别到的是「${html(modal.guess||'未知')}」。如果不对，可以改成更具体的地点名称。</p>
+      <input id="place-input" class="place-input" maxlength="40" placeholder="例如：云南大学（呈贡校区）格物楼" value="${html(modal.guess||'')}">
       <p class="note">常用地点</p>
       <div class="place-chips" id="place-chips">${sites.map(s=>`<button type="button" data-place="${html(s.place||s.name)}">${html(s.place||s.name)}</button>`).join('')}</div>
-      <div class="actions">${secondary('back','取消')}${primary('save-place','确认地点','Check')}</div>`;break
+      <div class="actions">${secondary('back','取消')}${primary('save-place','用这个地点','Check')}</div>`;break
     case 'exit':title='保留这条标记吗？';body='<p>草稿仅保存在本机，下次可以继续编辑。</p><div class="button-stack">'+primary('keep','保存草稿','Save')+secondary('discard','放弃编辑')+btn('back','继续编辑','text-btn')+'</div>';break
     case 'draft':title='有一条未完成的标记';body='<p>'+stamp(db.draft.lockedAt)+' · '+html(db.draft.text.slice(0,45)||'图片标记')+'</p><div class="actions">'+secondary('new-mark','新建并替换')+primary('resume','继续编辑')+'</div>';break
     case 'delete':title='删除这条足迹？';body='<p>删除后将从地图和列表中移除，打卡与收藏不变。</p><div class="actions">'+secondary('back','取消')+primary('delete-entry','确认删除')+'</div>';break
@@ -883,9 +885,66 @@ function personalBody(){
 }
 function empty(label,a,cta,i){return '<div class="empty">'+icon(i,48)+'<p>'+label+'</p>'+primary(a,cta)+'</div>'}
 function dirty(){return R.form.text.trim()||R.form.images.length||R.failures?.length}
+// 地点识别：先取设备定位，再反查地名；反查不到就退回最近的景点名称
+function nearestSiteName(lat,lon){
+  let best=null,bestD=Infinity
+  for(const s of sites){
+    const slon=(s.x-49)/70+102.71,slat=25.04+(46-s.y)/56
+    const d=(slat-lat)*(slat-lat)+(slon-lon)*(slon-lon)
+    if(d<bestD){bestD=d;best=s}
+  }
+  return best?best.name+'附近':null
+}
+async function reverseName(lat,lon){
+  try{
+    const ctrl=new AbortController()
+    const timer=setTimeout(()=>ctrl.abort(),7000)
+    const res=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=zh-CN&lat='+lat+'&lon='+lon,{signal:ctrl.signal,headers:{Accept:'application/json'}})
+    clearTimeout(timer)
+    if(!res.ok)return null
+    const j=await res.json()
+    const a=j.address||{}
+    const spot=j.name||a.building||a.amenity||a.university||a.college||a.school||a.leisure||a.tourism||a.office||''
+    const road=[a.road||a.pedestrian||a.footway,a.house_number].filter(Boolean).join('')
+    const area=a.suburb||a.neighbourhood||a.city_district||a.town||a.village||a.county||''
+    const parts=[spot||road]
+    if(area&&area!==spot)parts.push(area)
+    const name=parts.filter(Boolean).join(' · ')
+    return name||null
+  }catch{return null}
+}
+function locatePlace(){
+  if(!R.form)return
+  if(!navigator.geolocation){R.locateFailed=true;render();toast('这个浏览器不支持定位');return}
+  R.locating=true;R.locateFailed=false
+  render()
+  let settled=false
+  const finish=name=>{
+    if(settled)return
+    settled=true
+    R.locating=false
+    if(!name){R.locateFailed=true;render();toast('没能识别地点，可重试或手动填写');return}
+    R.form.geo={name,time:Date.now()}
+    render();toast('已记录地点：'+name)
+  }
+  const watchdog=setTimeout(()=>finish(null),15000)
+  try{
+    navigator.geolocation.getCurrentPosition(async p=>{
+      clearTimeout(watchdog)
+      const lat=p.coords.latitude,lon=p.coords.longitude
+      const name=(await reverseName(lat,lon))||nearestSiteName(lat,lon)
+      finish(name)
+    },()=>{clearTimeout(watchdog);finish(null)},{enableHighAccuracy:true,timeout:10000,maximumAge:60000})
+  }catch{clearTimeout(watchdog);finish(null)}
+}
 function markLocation(m){
-  const place=m.geo&&m.geo.name?m.geo.name:(m.geo?'已记录位置（旧数据）':'')
-  return `<div class="mark-location">${img('atlas')}<div>${icon('MapPin',18)}${place?html(place):'未添加地点'}<small>${place?(m.geo.name?'地点 · '+stamp(m.geo.time):'可改为具体地点名称'):'可仅保存文字或照片'}</small></div>${R.type==='mark'&&!m.geo?ib('place','MapPin','添加地点'):''}</div>`
+  const name=m.geo&&m.geo.name?m.geo.name:(m.geo?'已记录位置（旧数据）':'')
+  const state=R.locating?'正在识别地点…':(name?html(name):'未识别到地点')
+  const sub=R.locating?'请允许浏览器使用定位':(name?'地点 · '+stamp(m.geo.time):'允许定位后会自动识别')
+  const acts=R.locating?'':
+    (name?ib('relocate','LocateFixed','重新识别')
+      :ib('relocate','LocateFixed','重新识别')+btn('place',icon('Pencil',17)+'手动填写','text-btn'))
+  return `<div class="mark-location">${img('atlas')}<div>${icon(R.locating?'Loader':'MapPin',18)}${state}<small>${sub}</small></div>${acts}</div>`
 }
 function commitPlace(){
   const input=$('#place-input')
@@ -1148,7 +1207,8 @@ function act(key){
     }
     case 'date-clear':R.date='';render();break
     case 'grant-location':requestLocation();break
-    case 'place':openModal('place');break
+    case 'relocate':locatePlace();break
+    case 'place':openModal('place-manual',{guess:R.form?.geo?.name||''});break
     case 'save-place':commitPlace();break
     case 'profile':case 'achievements':case 'footprints':case 'favorites':case 'album':case 'support':case 'settings':case 'routes':go(a);break
     case 'save-profile':{
