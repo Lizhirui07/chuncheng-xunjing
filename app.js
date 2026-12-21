@@ -33,7 +33,9 @@ const chosen=()=>site(R.id),current=(s=chosen(),m=month)=>s.landscape[m-1]
 const favorite=(id,m=month)=>db.favorites.some(f=>f.id===id&&f.m===m)
 const heart=(s,m=month)=>ib('favorite:'+s.id+':'+m,'Heart',favorite(s.id,m)?'取消收藏':'收藏','round heart '+(favorite(s.id,m)?'loved':''))
 const narrow=()=>innerWidth<820||innerWidth/innerHeight<1.13
-const standalone=()=>(matchMedia?.('(display-mode: standalone)').matches||matchMedia?.('(display-mode: fullscreen)').matches||navigator.standalone===true)
+const standalone=()=>(!!window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches)||navigator.standalone===true)
+// 兼容没有 structuredClone 的旧浏览器
+const clone=o=>{try{return typeof structuredClone==='function'?structuredClone(o):JSON.parse(JSON.stringify(o))}catch{return JSON.parse(JSON.stringify(o))}}
 const isIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
 let installEvent=null
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;refreshInstall()})
@@ -659,7 +661,7 @@ function arApplyTilt(){
   bb.style.setProperty('--shadow',`${(-x*.5).toFixed(0)}px`)
 }
 function stopSpeak(){
-  try{speechSynthesis?.cancel()}catch{}
+  try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}
   speaking=null
 }
 function arSpeech(){
@@ -673,10 +675,14 @@ function arSpeech(){
   const [q,ans]=science()
   return `${s.name}，${month}月，${a.title}。${a.copy}${q}。${ans}`
 }
-try{speechSynthesis?.getVoices()}catch{}
-speechSynthesis?.addEventListener?.('voiceschanged',()=>{try{speechSynthesis.getVoices()}catch{}})
+// 有些安卓浏览器没有语音合成，用能力判断代替直接调用，避免整页脚本中断
+const canSpeak=()=>!!(window.speechSynthesis&&typeof window.SpeechSynthesisUtterance==='function')
+if(canSpeak()){
+  try{window.speechSynthesis.getVoices()}catch{}
+  try{window.speechSynthesis.addEventListener('voiceschanged',()=>{try{window.speechSynthesis.getVoices()}catch{}})}catch{}
+}
 function softVoice(){
-  const list=speechSynthesis.getVoices()||[]
+  const list=(canSpeak()?window.speechSynthesis.getVoices():[])||[]
   const zh=list.filter(v=>/zh|cmn/i.test(v.lang||''))
   const prefer=['xiaoxiao','xiaoyi','xiaomo','xiaohan','yaoyao','huihui','tingting','tian','mei-jia','sin-ji','lili','female','女']
   const hit=zh.find(v=>prefer.some(k=>(v.name||'').toLowerCase().includes(k)))
@@ -685,15 +691,15 @@ function softVoice(){
 function speakAr(){
   if(!R.ar)return
   if(speaking){stopSpeak();refreshAr();return}
-  if(!('speechSynthesis' in window)){toast('当前浏览器不支持语音朗读');return}
-  const u=new SpeechSynthesisUtterance(arSpeech())
+  if(!canSpeak()){toast('当前浏览器不支持语音朗读，可看下方文字讲解');return}
+  const u=new window.SpeechSynthesisUtterance(arSpeech())
   u.lang='zh-CN';u.rate=.86;u.pitch=1.05;u.volume=.92
   const v=softVoice()
   if(v)u.voice=v
   u.onend=()=>{if(speaking===u){speaking=null;refreshAr()}}
   u.onerror=()=>{if(speaking===u){speaking=null;refreshAr()}}
   try{
-    speechSynthesis.cancel();speechSynthesis.speak(u);speaking=u;refreshAr()
+    window.speechSynthesis.cancel();window.speechSynthesis.speak(u);speaking=u;refreshAr()
   }catch{toast('语音朗读启动失败')}
 }
 function showArPoint(i){
@@ -1078,7 +1084,7 @@ function act(key){
     case 'explore':park(R.id||'C01');if(b)showPoint(j);break
     case 'mark':if(R.type!=='mark')newMark();break
     case 'new-mark':db.draft=null;save();go('mark',{form:modal.form});break
-    case 'resume':go('mark',{form:structuredClone(db.draft)});break
+    case 'resume':go('mark',{form:clone(db.draft)});break
     case 'keep':case 'discard':db.draft=a==='keep'?R.form:null;if(save()){const me=modal.toMe;finishEdit(modal.home);if(me)go('me')}break
     case 'remove':R.form.images.splice(j,1);render();break
     case 'earlier':R.form.images.splice(j-1,0,...R.form.images.splice(j,1));render();break
@@ -1149,7 +1155,7 @@ async function clearImageCache(){
 // 跨设备迁移：同步码（文字）与数据文件（含照片）
 const SYNC_TAG='CCX1-'
 function textDb(withImages){
-  const copy=structuredClone({...db,feedback:db.feedback||null})
+  const copy=clone({...db,feedback:db.feedback||null})
   copy.marks=(copy.marks||[]).map(m=>({...m,images:withImages?(m.images||[]):[]}))
   copy.posts=(copy.posts||[]).map(p=>({...p,photo:withImages?(p.photo||null):null}))
   if(!withImages){
