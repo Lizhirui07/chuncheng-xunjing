@@ -359,6 +359,10 @@ body.still .immersion .near-shot{animation:none}
 @keyframes panoFade{0%,72%{opacity:1}100%{opacity:0}}
 .pano-fail{position:absolute;inset:0;display:grid;place-content:center;gap:6px;text-align:center;padding:24px;background:#0e211c;color:#fffdf3}
 .pano-fail b{font-size:16px}.pano-fail p{margin:0;opacity:.78;font-size:13px}
+.pano-flat{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none}
+.pano-flat:active{cursor:grabbing}
+.pano-strip{position:absolute;top:0;left:0;height:100%;display:flex;will-change:transform}
+.pano-strip img{height:100%;width:auto;flex:0 0 auto;display:block}
 .hot{pointer-events:auto;position:absolute;color:var(--green)}
 .hot.building,.object i{background:#fffdf3;border:2px solid white;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;box-shadow:0 0 0 7px #fff7}
 .hot.building{left:67%;top:39%}
