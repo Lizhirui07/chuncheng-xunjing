@@ -427,13 +427,13 @@ function paintModal(){
       cls='viewer';break
     }
     case 'view-image':title='照片预览';body='<img class="picture" src="'+modal.src+'" alt="照片">';cls='viewer';break
-    case 'locate':title='添加位置';body='<p>可以用手机定位记录当前位置，也可以直接在示意地图上点选一个大致位置。位置只保存在本机。</p><div class="actions">'+secondary('loc-pick','手动选点','Map')+primary('grant-location','用当前位置','LocateFixed')+'</div>';break
-    case 'loc-error':title='未能获取位置';body='<p>浏览器没有给出位置（可能未授权，或当前浏览器不支持定位）。可以直接在示意地图上手动点选一个位置。</p><div class="actions">'+secondary('loc-pick','手动选点','Map')+primary('grant-location','再试一次')+'</div>';break
-    case 'loc-pick':title='手动选择位置';body=`<p>在下面的示意地图上点一下，把标记放在大致位置。手绘地图只表示相对方位，不用于导航。</p>
-      <div class="loc-pick-map" id="loc-pick-map">${img('atlas')}<i class="loc-pin" id="loc-pick-pin" style="display:none"></i></div>
-      <p class="note" id="loc-pick-note">尚未选择位置</p>
-      <div class="actions">${secondary('back','取消')}${primary('pick-ok','用这个位置','Check')}</div>`;break
-    case 'use-loc':title='补充标记位置';body='<p>定位采样于 '+stamp(modal.geo.time)+'，是否使用本次采样？标记时间将保持不变。</p>'+primary('attach-loc','确认使用');break
+    case 'locate':title='使用当前位置';body='<p>用于在示意地图上查看大致位置。仅在本设备使用，地图不用于导航。</p><div class="actions">'+secondary('back','暂不使用')+primary('grant-location','请求定位','LocateFixed')+'</div>';break
+    case 'loc-error':title='未能获取位置';body='<p>请允许浏览器使用定位，或稍后重试。仍可浏览地图、收藏和保存文字。</p><div class="actions">'+secondary('back','知道了')+primary('grant-location','重试')+'</div>';break
+    case 'place':title='添加地点';body=`<p>用具体地点记录这条足迹，例如「云南大学（呈贡校区）格物楼」。</p>
+      <input id="place-input" class="place-input" maxlength="40" placeholder="例如：云南大学（呈贡校区）格物楼" value="${html(R.form?.geo?.name||'')}">
+      <p class="note">常用地点</p>
+      <div class="place-chips" id="place-chips">${sites.map(s=>`<button type="button" data-place="${html(s.place||s.name)}">${html(s.place||s.name)}</button>`).join('')}</div>
+      <div class="actions">${secondary('back','取消')}${primary('save-place','确认地点','Check')}</div>`;break
     case 'exit':title='保留这条标记吗？';body='<p>草稿仅保存在本机，下次可以继续编辑。</p><div class="button-stack">'+primary('keep','保存草稿','Save')+secondary('discard','放弃编辑')+btn('back','继续编辑','text-btn')+'</div>';break
     case 'draft':title='有一条未完成的标记';body='<p>'+stamp(db.draft.lockedAt)+' · '+html(db.draft.text.slice(0,45)||'图片标记')+'</p><div class="actions">'+secondary('new-mark','新建并替换')+primary('resume','继续编辑')+'</div>';break
     case 'delete':title='删除这条足迹？';body='<p>删除后将从地图和列表中移除，打卡与收藏不变。</p><div class="actions">'+secondary('back','取消')+primary('delete-entry','确认删除')+'</div>';break
@@ -455,20 +455,18 @@ function paintModal(){
   else if($('#sync-text'))$('#sync-text').focus({preventScroll:true})
   else if($('#sync-code-text')){$('#sync-code-text').focus();$('#sync-code-text').select()}
   else $('.sheet header button')?.focus({preventScroll:true})
-  // 手动选点：点示意地图换算成大致经纬度
-  const pick=$('#loc-pick-map')
-  if(pick){
-    const pin=$('#loc-pick-pin'),note=$('#loc-pick-note')
-    pick.onclick=e=>{
-      const r=pick.getBoundingClientRect()
-      if(!r.width||!r.height)return
-      const xp=Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100))
-      const yp=Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100))
-      modal.x=xp;modal.y=yp
-      const lon=102.71+(xp-49)/70,lat=25.04+(46-yp)/56
-      modal.geo={latitude:+lat.toFixed(5),longitude:+lon.toFixed(5),accuracy:null,time:Date.now(),manual:true}
-      if(pin){pin.style.display='block';pin.style.left=xp+'%';pin.style.top=yp+'%'}
-      if(note)note.textContent='已选：'+lat.toFixed(4)+'°, '+lon.toFixed(4)+'°（示意估算）'
+  // 地点输入：点常用地点直接填入，回车即确认
+  const place=$('#place-input')
+  if(place){
+    const chips=$('#place-chips')
+    if(chips)chips.onclick=e=>{
+      const b=e.target.closest('[data-place]')
+      if(!b)return
+      place.value=b.dataset.place
+      place.focus()
+    }
+    place.onkeydown=e=>{
+      if(e.key==='Enter'){e.preventDefault();e.target.blur();commitPlace()}
     }
   }
 }
@@ -839,10 +837,10 @@ function personalBody(){
       const list=marks.filter(m=>!R.date||day(m.lockedAt)===R.date)
       return `${tabs(['时间轴','足迹地图'])}<div class="date"><input type="date" id="date" value="${R.date||''}">${btn('date-clear','全部日期','text-btn')}</div>
       ${!list.length?empty('还没有这段时间的足迹','mark','标记此刻','Footprints'):R.tab?`<div class="private-map">${img('atlas')}${list.map(m=>{
-        if(!m.geo)return ''
+        if(!m.geo||typeof m.geo.latitude!=='number')return ''
         const x=49+(m.geo.longitude-102.71)*70,y=46-(m.geo.latitude-25.04)*56
         return x>0&&x<100&&y>0&&y<100?btn('entry:'+m.id,icon('MapPin',24),'private-marker','查看足迹',pos(x,y)):''
-      }).join('')}</div><p class="note">估算位置 · 仅显示在示意范围内有定位的记录</p>`:list.map(m=>row('entry:'+m.id,m.text||'图片标记',stamp(m.lockedAt),m.images.length?'<img class="thumb" src="'+m.images[0]+'">':tile('MapPin'))).join('')}`
+      }).join('')}</div><p class="note">地图只显示旧数据里的估算坐标；新足迹按地点名称记录</p>`:list.map(m=>row('entry:'+m.id,m.text||'图片标记',(m.geo&&m.geo.name?html(m.geo.name)+' · ':'')+stamp(m.lockedAt),m.images.length?'<img class="thumb" src="'+m.images[0]+'">':tile('MapPin'))).join('')}`
     }
     case 'entry':{
       const m=marks.find(m=>m.id===R.markId)
@@ -871,7 +869,7 @@ function personalBody(){
     case 'routes':return empty('多景点路线规划将在第二期开放','home','浏览地图','Route')
     case 'support':return `<h3>常见问题</h3>${[['为什么不能实地打卡？','候选点位尚待核验。可进入园内点位体验本机模拟打卡。'],['怎样解锁拼图？','同一景区完成 5 个不同点位，就能解锁对应的收藏图和一块拼图。'],['更改月份会影响成就吗？','不会。足迹和到访仅记录实际时间。'],['足迹会公开吗？','不会。当前仅保存在此浏览器的本地存储中。']].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')}${primary('feedback','意见反馈','MessageSquareText')}`
     case 'feedback':return `<div class="edit-form"><select id="category">${['功能问题','内容纠错','使用建议','其他'].map(t=>'<option '+(R.form.category===t?'selected':'')+'>'+t+'</option>').join('')}</select><textarea id="feedback" placeholder="请描述遇到的问题" maxlength="500">${html(R.form.text)}</textarea>${pictures(R.form,3)}<p class="note">反馈服务未接入，仅保存本机草稿。</p>${primary('save-feedback','保存反馈草稿','Save')}</div>`
-    case 'settings':return `<div class="block">${installRow()}${toggleItem('motion','减少动效',!db.motion)}${row('locate','定位权限','仅用于地图定位和个人标记',tile('LocateFixed'))}${row('camera-info','相机权限','只在扫码讲解时申请',tile('Camera'))}${row('howto','使用方法','扫码、地图与 AR 三步上手',tile('Info'))}${row('about','关于春城寻境','项目简介与素材说明',tile('Info'))}${row('sync','跨设备迁移','导出、导入或同步码',tile('RefreshCw'))}${row('privacy','隐私与数据','仅保存在此浏览器',tile('LockKeyhole'))}${row('cache','清理图片缓存','保留足迹、草稿与成就',tile('Trash2'))}${row('logout','退出访客会话','建议先导出备份',tile('LogOut'))}</div>`
+    case 'settings':return `<div class="block">${installRow()}${toggleItem('motion','减少动效',!db.motion)}${row('locate','定位权限','仅用于地图定位',tile('LocateFixed'))}${row('camera-info','相机权限','只在扫码讲解时申请',tile('Camera'))}${row('howto','使用方法','扫码、地图与 AR 三步上手',tile('Info'))}${row('about','关于春城寻境','项目简介与素材说明',tile('Info'))}${row('sync','跨设备迁移','导出、导入或同步码',tile('RefreshCw'))}${row('privacy','隐私与数据','仅保存在此浏览器',tile('LockKeyhole'))}${row('cache','清理图片缓存','保留足迹、草稿与成就',tile('Trash2'))}${row('logout','退出访客会话','建议先导出备份',tile('LogOut'))}</div>`
     case 'sync':return `<h3>同步码</h3>
       <p>把收藏、足迹文字、打卡进度打包成一串代码。复制后发到另一台设备，粘贴即可接续；不含照片。</p>
       <div class="button-stack">${primary('copy-code','复制同步码','Share2')}${secondary('paste-code','粘贴同步码','Save')}</div>
@@ -886,7 +884,16 @@ function personalBody(){
 function empty(label,a,cta,i){return '<div class="empty">'+icon(i,48)+'<p>'+label+'</p>'+primary(a,cta)+'</div>'}
 function dirty(){return R.form.text.trim()||R.form.images.length||R.failures?.length}
 function markLocation(m){
-  return `<div class="mark-location">${img('atlas')}<div>${icon('MapPin',18)}${m.geo?'已添加位置':'未添加位置'}<small>${m.geo?m.geo.latitude.toFixed(4)+'°, '+m.geo.longitude.toFixed(4)+'° · '+(m.geo.manual?'手动选点':'定位采样')+' · '+stamp(m.geo.time):'可仅保存文字或照片'}</small></div>${R.type==='mark'&&!m.geo?ib('locate','LocateFixed','添加位置'):''}</div>`
+  const place=m.geo&&m.geo.name?m.geo.name:(m.geo?'已记录位置（旧数据）':'')
+  return `<div class="mark-location">${img('atlas')}<div>${icon('MapPin',18)}${place?html(place):'未添加地点'}<small>${place?(m.geo.name?'地点 · '+stamp(m.geo.time):'可改为具体地点名称'):'可仅保存文字或照片'}</small></div>${R.type==='mark'&&!m.geo?ib('place','MapPin','添加地点'):''}</div>`
+}
+function commitPlace(){
+  const input=$('#place-input')
+  const name=(input?input.value:'').trim().replace(/\s+/g,' ')
+  if(!name){toast('先填写地点名称');if(input)input.focus();return}
+  if(!R.form){dismiss();return}
+  R.form.geo={name,time:Date.now()}
+  dismiss();render();toast('已添加地点：'+name)
 }
 function pictures(form,limit=9){
   return `<div class="pics">${form.images.map((src,j)=>`<div><img src="${src}" alt="图片 ${j+1}">${ib('remove:'+j,'X','删除图片','remove',16)}${j?ib('earlier:'+j,'ArrowLeft','前移','earlier',16):''}</div>`).join('')}
@@ -1141,12 +1148,8 @@ function act(key){
     }
     case 'date-clear':R.date='';render();break
     case 'grant-location':requestLocation();break
-    case 'attach-loc':R.form.geo=modal.geo;dismiss();render();break
-    case 'loc-pick':openModal('loc-pick');break
-    case 'pick-ok':
-      if(!modal.geo){toast('先在地图上点一下');break}
-      if(!R.form){dismiss();break}
-      R.form.geo={...modal.geo};dismiss();render();toast('已添加位置（手动选点）');break
+    case 'place':openModal('place');break
+    case 'save-place':commitPlace();break
     case 'profile':case 'achievements':case 'footprints':case 'favorites':case 'album':case 'support':case 'settings':case 'routes':go(a);break
     case 'save-profile':{
       const old=db.profile
