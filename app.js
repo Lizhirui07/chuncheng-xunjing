@@ -427,8 +427,12 @@ function paintModal(){
       cls='viewer';break
     }
     case 'view-image':title='照片预览';body='<img class="picture" src="'+modal.src+'" alt="照片">';cls='viewer';break
-    case 'locate':title='使用当前位置';body='<p>用于在示意地图上查看大致位置，或将定位保存到私人足迹。仅在本设备使用，地图不用于导航。</p><div class="actions">'+secondary('back','暂不使用')+primary('grant-location','请求定位','LocateFixed')+'</div>';break
-    case 'loc-error':title='未能获取位置';body='<p>请允许浏览器使用定位，或稍后重试。仍可浏览地图、收藏和保存文字。</p><div class="actions">'+secondary('settings','设置')+primary('grant-location','重试')+'</div>';break
+    case 'locate':title='添加位置';body='<p>可以用手机定位记录当前位置，也可以直接在示意地图上点选一个大致位置。位置只保存在本机。</p><div class="actions">'+secondary('loc-pick','手动选点','Map')+primary('grant-location','用当前位置','LocateFixed')+'</div>';break
+    case 'loc-error':title='未能获取位置';body='<p>浏览器没有给出位置（可能未授权，或当前浏览器不支持定位）。可以直接在示意地图上手动点选一个位置。</p><div class="actions">'+secondary('loc-pick','手动选点','Map')+primary('grant-location','再试一次')+'</div>';break
+    case 'loc-pick':title='手动选择位置';body=`<p>在下面的示意地图上点一下，把标记放在大致位置。手绘地图只表示相对方位，不用于导航。</p>
+      <div class="loc-pick-map" id="loc-pick-map">${img('atlas')}<i class="loc-pin" id="loc-pick-pin" style="display:none"></i></div>
+      <p class="note" id="loc-pick-note">尚未选择位置</p>
+      <div class="actions">${secondary('back','取消')}${primary('pick-ok','用这个位置','Check')}</div>`;break
     case 'use-loc':title='补充标记位置';body='<p>定位采样于 '+stamp(modal.geo.time)+'，是否使用本次采样？标记时间将保持不变。</p>'+primary('attach-loc','确认使用');break
     case 'exit':title='保留这条标记吗？';body='<p>草稿仅保存在本机，下次可以继续编辑。</p><div class="button-stack">'+primary('keep','保存草稿','Save')+secondary('discard','放弃编辑')+btn('back','继续编辑','text-btn')+'</div>';break
     case 'draft':title='有一条未完成的标记';body='<p>'+stamp(db.draft.lockedAt)+' · '+html(db.draft.text.slice(0,45)||'图片标记')+'</p><div class="actions">'+secondary('new-mark','新建并替换')+primary('resume','继续编辑')+'</div>';break
@@ -451,6 +455,22 @@ function paintModal(){
   else if($('#sync-text'))$('#sync-text').focus({preventScroll:true})
   else if($('#sync-code-text')){$('#sync-code-text').focus();$('#sync-code-text').select()}
   else $('.sheet header button')?.focus({preventScroll:true})
+  // 手动选点：点示意地图换算成大致经纬度
+  const pick=$('#loc-pick-map')
+  if(pick){
+    const pin=$('#loc-pick-pin'),note=$('#loc-pick-note')
+    pick.onclick=e=>{
+      const r=pick.getBoundingClientRect()
+      if(!r.width||!r.height)return
+      const xp=Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100))
+      const yp=Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100))
+      modal.x=xp;modal.y=yp
+      const lon=102.71+(xp-49)/70,lat=25.04+(46-yp)/56
+      modal.geo={latitude:+lat.toFixed(5),longitude:+lon.toFixed(5),accuracy:null,time:Date.now(),manual:true}
+      if(pin){pin.style.display='block';pin.style.left=xp+'%';pin.style.top=yp+'%'}
+      if(note)note.textContent='已选：'+lat.toFixed(4)+'°, '+lon.toFixed(4)+'°（示意估算）'
+    }
+  }
 }
 function info(heading,text){openModal('info',{heading,text})}
 // 可用导航：交给手机/电脑上已安装的地图应用按景点名检索
@@ -866,7 +886,7 @@ function personalBody(){
 function empty(label,a,cta,i){return '<div class="empty">'+icon(i,48)+'<p>'+label+'</p>'+primary(a,cta)+'</div>'}
 function dirty(){return R.form.text.trim()||R.form.images.length||R.failures?.length}
 function markLocation(m){
-  return `<div class="mark-location">${img('atlas')}<div>${icon('MapPin',18)}${m.geo?'已锁定当前位置':'未添加位置'}<small>${m.geo?m.geo.latitude.toFixed(4)+'°, '+m.geo.longitude.toFixed(4)+'° · '+stamp(m.geo.time):'可仅保存文字或照片'}</small></div>${R.type==='mark'&&!m.geo?ib('locate','LocateFixed','添加位置'):''}</div>`
+  return `<div class="mark-location">${img('atlas')}<div>${icon('MapPin',18)}${m.geo?'已添加位置':'未添加位置'}<small>${m.geo?m.geo.latitude.toFixed(4)+'°, '+m.geo.longitude.toFixed(4)+'° · '+(m.geo.manual?'手动选点':'定位采样')+' · '+stamp(m.geo.time):'可仅保存文字或照片'}</small></div>${R.type==='mark'&&!m.geo?ib('locate','LocateFixed','添加位置'):''}</div>`
 }
 function pictures(form,limit=9){
   return `<div class="pics">${form.images.map((src,j)=>`<div><img src="${src}" alt="图片 ${j+1}">${ib('remove:'+j,'X','删除图片','remove',16)}${j?ib('earlier:'+j,'ArrowLeft','前移','earlier',16):''}</div>`).join('')}
@@ -975,16 +995,28 @@ function requestLocation(){
   const page=R
   dismiss()
   if(!navigator.geolocation){openModal('loc-error');return}
-  navigator.geolocation.getCurrentPosition(p=>{
-    if(page!==R||document.hidden)return
-    loc={longitude:p.coords.longitude,latitude:p.coords.latitude,accuracy:p.coords.accuracy,time:p.timestamp}
-    if(page.type==='mark'){openModal('use-loc',{geo:{...loc}});return}
-    if(page.type==='park'){toast('景区边界未核验，无法确定园内位置','recenter','回到景区');return}
-    if(page.type!=='city'){toast('已获取位置');return}
-    const x=49+(loc.longitude-102.71)*70,y=46-(loc.latitude-25.04)*56
-    if(x<0||x>100||y<0||y>100){toast('已超出手绘范围','mapmode','切换地图');return}
-    R.cam={x:2*(50-x),y:2*(50-y),z:2};clampCamera();render();toast('示意图位置为估算，仅供浏览')
-  },()=>{if(page===R)openModal('loc-error')},{maximumAge:30000,timeout:9000,enableHighAccuracy:true})
+  let done=false
+  const fail=()=>{
+    if(done)return
+    done=true
+    if(page===R)openModal('loc-error')
+  }
+  const watchdog=setTimeout(fail,13000)
+  try{
+    navigator.geolocation.getCurrentPosition(p=>{
+      clearTimeout(watchdog)
+      if(done){return}
+      done=true
+      if(page!==R)return
+      loc={longitude:p.coords.longitude,latitude:p.coords.latitude,accuracy:p.coords.accuracy,time:p.timestamp}
+      if(page.type==='mark'){openModal('use-loc',{geo:{...loc}});return}
+      if(page.type==='park'){toast('景区边界未核验，无法确定园内位置','recenter','回到景区');return}
+      if(page.type!=='city'){toast('已获取位置');return}
+      const x=49+(loc.longitude-102.71)*70,y=46-(loc.latitude-25.04)*56
+      if(x<0||x>100||y<0||y>100){toast('已超出手绘范围','mapmode','切换地图');return}
+      R.cam={x:2*(50-x),y:2*(50-y),z:2};clampCamera();render();toast('示意图位置为估算，仅供浏览')
+    },()=>{clearTimeout(watchdog);fail()},{maximumAge:30000,timeout:9000,enableHighAccuracy:true})
+  }catch{clearTimeout(watchdog);fail()}
 }
 function newMark(){
   const form={id:uid(),lockedAt:new Date().toISOString(),geo:fresh(loc)?{...loc}:null,text:'',images:[]}
@@ -1110,6 +1142,11 @@ function act(key){
     case 'date-clear':R.date='';render();break
     case 'grant-location':requestLocation();break
     case 'attach-loc':R.form.geo=modal.geo;dismiss();render();break
+    case 'loc-pick':openModal('loc-pick');break
+    case 'pick-ok':
+      if(!modal.geo){toast('先在地图上点一下');break}
+      if(!R.form){dismiss();break}
+      R.form.geo={...modal.geo};dismiss();render();toast('已添加位置（手动选点）');break
     case 'profile':case 'achievements':case 'footprints':case 'favorites':case 'album':case 'support':case 'settings':case 'routes':go(a);break
     case 'save-profile':{
       const old=db.profile
