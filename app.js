@@ -532,6 +532,7 @@ function immersive(){
   const s=chosen(),a=current()
   return `<div class="immersion pano">
   <canvas id="pano-canvas" aria-label="${html(s.name)} 360 度全景"></canvas>
+  <div class="pano-flat" id="pano-flat" hidden><div class="pano-strip" id="pano-strip"><img alt="${html(s.name)} 全景"><img alt="" aria-hidden="true"></div></div>
   <div class="pano-fail" id="pano-fail" hidden><b>全景素材没能加载</b><p>请检查网络后重试，或返回地图浏览实景照片。</p></div>
   <div class="top-left">${back()}<span class="imm-name">${s.name} · ${a.title}</span></div>
   <span class="art-note">360° 全景 · 拖动环视 · 滚轮/双指缩放</span>
@@ -555,7 +556,29 @@ function bindImmersive(){
   const s=chosen()
   const gl=cv.getContext('webgl',{antialias:false,alpha:false})||cv.getContext('experimental-webgl')
   const fail=()=>{const f=$('#pano-fail');if(f)f.hidden=false;cv.style.display='none'}
-  if(!gl){fail();return}
+  // 没有 WebGL（部分安卓内置浏览器）时退回可拖动的平面全景
+  const flat=()=>{
+    const box=$('#pano-flat'),strip=$('#pano-strip')
+    if(!box||!strip){fail();return}
+    box.hidden=false;cv.style.display='none'
+    const imgs=[...strip.querySelectorAll('img')]
+    imgs.forEach(im=>{im.onerror=fail;im.src=panoPath(s.id)})
+    let off=0,w=0,drag=null
+    const apply=()=>{
+      if(!w)w=imgs[0].getBoundingClientRect().width||imgs[0].naturalWidth||1
+      strip.style.transform='translateX('+(-((off%w)+w)%w)+'px)'
+    }
+    imgs[0].addEventListener('load',()=>{w=0;apply()})
+    box.addEventListener('pointerdown',e=>{drag=e.clientX;box.setPointerCapture&&box.setPointerCapture(e.pointerId)})
+    addEventListener('pointerup',()=>{drag=null})
+    box.addEventListener('pointermove',e=>{
+      if(drag==null)return
+      off+=drag-e.clientX;drag=e.clientX;apply()
+    })
+    const hint=$('#pano-hint')
+    if(hint)setTimeout(()=>{if(hint)hint.remove()},3200)
+  }
+  if(!gl){flat();return}
   const mk=(type,src)=>{
     const sh=gl.createShader(type)
     gl.shaderSource(sh,src);gl.compileShader(sh)
@@ -575,10 +598,10 @@ function bindImmersive(){
     '  float w=acos(clamp(d.y,-1.0,1.0))/PI;',
     '  gl_FragColor=texture2D(tex,vec2(u,w));',
     '}'].join('\n'))
-  if(!vs||!fs){fail();return}
+  if(!vs||!fs){flat();return}
   const prog=gl.createProgram()
   gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog)
-  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){fail();return}
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){flat();return}
   gl.useProgram(prog)
   const buf=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,buf)
