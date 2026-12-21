@@ -358,6 +358,7 @@ body.still .immersion .near-shot{animation:none}
 .pano-hint{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);margin:0;padding:8px 15px;border-radius:999px;background:#0e211c9c;color:#fffdf3;font-size:13px;animation:panoFade 3.6s ease forwards;pointer-events:none}
 @keyframes panoFade{0%,72%{opacity:1}100%{opacity:0}}
 .pano-fail{position:absolute;inset:0;display:grid;place-content:center;gap:6px;text-align:center;padding:24px;background:#0e211c;color:#fffdf3}
+.pano-fail[hidden],.pano-flat[hidden]{display:none}
 .pano-fail b{font-size:16px}.pano-fail p{margin:0;opacity:.78;font-size:13px}
 .pano-flat{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none}
 .pano-flat:active{cursor:grabbing}
