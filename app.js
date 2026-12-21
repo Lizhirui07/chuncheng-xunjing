@@ -529,64 +529,123 @@ function details(){
 }
 const mainMonths=[4,7,10,12]
 function immersive(){
-  const s=chosen(),a=current(),list=photosOf(s.id),p0=list[0],p1=list[1]||p0,p2=list[2]||p0
-  const shot=p=>p?`<img src="${p.src}" alt="${html(s.name)}" decoding="async" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}">`:img(s.id,'single')
-  return `<div class="immersion" style="--shift:${R.shift||0}px">
-  <div class="scene">
-  <div class="parallax far">${p1?shot(p1):img('atlas')}</div>
-  <div class="parallax mid">${p0?shot(p0).replace('<img','<img class="single"'):img(s.id,'single')}${btn('hot:1',icon('Plus'),'hot building','探索建筑')}</div>
-  ${particles()}
-  <div class="parallax near">${p2?`<span class="near-shot">${shot(p2)}<i class="near-tag">${a.title}</i></span><i class="near-plus">${icon('Plus')}</i>`:btn('hot:2',motif(month)+'<i>'+icon('Plus')+'</i>','hot object','探索季节')}${btn('hot:2',icon('Plus'),'near-hit','再看一张')}</div>
-  <i class="depth-glow"></i>
-  </div>
+  const s=chosen(),a=current()
+  return `<div class="immersion pano">
+  <canvas id="pano-canvas" aria-label="${html(s.name)} 360 度全景"></canvas>
+  <div class="pano-fail" id="pano-fail" hidden><b>全景素材没能加载</b><p>请检查网络后重试，或返回地图浏览实景照片。</p></div>
   <div class="top-left">${back()}<span class="imm-name">${s.name} · ${a.title}</span></div>
-  <span class="art-note">实景照片 · 3D 分层 · 拖动或倾斜手机看纵深</span>
-  ${R.hot?`<div class="hot-note">${ib('hot:0','X','收起','')}<h3>${R.hot===2?science()[0]:s.name}</h3><p>${R.hot===2?science()[1]:s.copy}</p></div>`:''}</div>`
+  <span class="art-note">360° 全景 · 拖动环视 · 滚轮/双指缩放</span>
+  <p class="pano-hint" id="pano-hint">拖动画面，像站在原地环视四周</p>
+</div>`
 }
 // 沉浸体验：三层照片按 Z 轴分层，跟随指针/陀螺仪产生视差，静置时缓慢漂移
-let immRaf=0,immHandlers=null,immTarget={x:0,y:0},immCur={x:0,y:0},immLast=0
+let panoState=null
+const panoPath=id=>'./pano/pano-'+id+'.jpg'
 function stopImmersive(){
-  if(immRaf){cancelAnimationFrame(immRaf);immRaf=0}
-  if(immHandlers){
-    const {el,onMove,onTilt}=immHandlers
-    try{el.removeEventListener('pointermove',onMove)}catch{}
-    try{removeEventListener('deviceorientation',onTilt)}catch{}
-    immHandlers=null
+  if(panoState){
+    cancelAnimationFrame(panoState.raf)
+    panoState=null
   }
 }
+// 360° 全景：WebGL 把等距柱状全景贴到球面，拖动/缩放改变视角，静置时缓慢自转
 function bindImmersive(){
   stopImmersive()
-  const el=$('.immersion')
-  if(!el)return
-  immTarget={x:0,y:0};immCur={x:0,y:0};immLast=performance.now()
-  const clamp=v=>Math.max(-1,Math.min(1,v))
-  const onMove=e=>{
-    const r=el.getBoundingClientRect()
-    if(!r.width||!r.height)return
-    immTarget.x=clamp(((e.clientX-r.left)/r.width-.5)*2)
-    immTarget.y=clamp(((e.clientY-r.top)/r.height-.5)*2)
-    immLast=performance.now()
+  const cv=$('#pano-canvas')
+  if(!cv)return
+  const s=chosen()
+  const gl=cv.getContext('webgl',{antialias:false,alpha:false})||cv.getContext('experimental-webgl')
+  const fail=()=>{const f=$('#pano-fail');if(f)f.hidden=false;cv.style.display='none'}
+  if(!gl){fail();return}
+  const mk=(type,src)=>{
+    const sh=gl.createShader(type)
+    gl.shaderSource(sh,src);gl.compileShader(sh)
+    return gl.getShaderParameter(sh,gl.COMPILE_STATUS)?sh:null
   }
-  const onTilt=e=>{
-    if(e.gamma==null&&e.beta==null)return
-    immTarget.x=clamp((e.gamma||0)/26)
-    immTarget.y=clamp(((e.beta||0)-45)/30)
-    immLast=performance.now()
+  const vs=mk(gl.VERTEX_SHADER,'attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,0.0,1.0);}')
+  const fs=mk(gl.FRAGMENT_SHADER,[
+    'precision mediump float;varying vec2 v;uniform sampler2D tex;uniform vec2 rot;uniform float fov;',
+    'const float PI=3.14159265;',
+    'void main(){',
+    '  float f=1.0/tan(fov*0.5);',
+    '  vec3 d=normalize(vec3(v.x,v.y,f));',
+    '  float cy=cos(rot.x),sy=sin(rot.x),cp=cos(rot.y),sp=sin(rot.y);',
+    '  d=vec3(cy*d.x-sy*d.z,d.y,sy*d.x+cy*d.z);',
+    '  d=vec3(d.x,cp*d.y-sp*d.z,sp*d.y+cp*d.z);',
+    '  float u=atan(d.x,d.z)/(2.0*PI)+0.5;',
+    '  float w=acos(clamp(d.y,-1.0,1.0))/PI;',
+    '  gl_FragColor=texture2D(tex,vec2(u,w));',
+    '}'].join('\n'))
+  if(!vs||!fs){fail();return}
+  const prog=gl.createProgram()
+  gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog)
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){fail();return}
+  gl.useProgram(prog)
+  const buf=gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf)
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
+  const loc=gl.getAttribLocation(prog,'p')
+  gl.enableVertexAttribArray(loc)
+  gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0)
+  const tex=gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D,tex)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  const st={yaw:0,pitch:0,fov:1.15,tYaw:0,tPitch:0,tFov:1.15,raf:0,last:0,ready:false}
+  panoState=st
+  const uRot=gl.getUniformLocation(prog,'rot'),uFov=gl.getUniformLocation(prog,'fov')
+  const img=new Image()
+  img.onload=()=>{
+    gl.bindTexture(gl.TEXTURE_2D,tex)
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,img)
+    st.ready=true
+    const hint=$('#pano-hint')
+    if(hint)setTimeout(()=>{if(hint)hint.remove()},3200)
   }
-  el.addEventListener('pointermove',onMove)
-  addEventListener('deviceorientation',onTilt)
-  immHandlers={el,onMove,onTilt}
+  img.onerror=fail
+  img.src=panoPath(s.id)
+  const fit=()=>{
+    const dpr=Math.min(devicePixelRatio||1,2)
+    const w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr)
+    if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+    gl.viewport(0,0,cv.width,cv.height)
+  }
+  let drag=null
+  const down=e=>{drag={x:e.clientX,y:e.clientY};st.last=performance.now();cv.setPointerCapture&&cv.setPointerCapture(e.pointerId)}
+  const move=e=>{
+    if(!drag)return
+    st.tYaw-=(e.clientX-drag.x)*.0042
+    st.tPitch=Math.max(-1.2,Math.min(1.2,st.tPitch+(e.clientY-drag.y)*.0042))
+    drag={x:e.clientX,y:e.clientY}
+    st.last=performance.now()
+  }
+  const up=()=>{drag=null;st.last=performance.now()}
+  const wheel=e=>{
+    e.preventDefault()
+    st.tFov=Math.max(.55,Math.min(1.6,st.tFov+(e.deltaY>0?.06:-.06)))
+    st.last=performance.now()
+  }
+  cv.addEventListener('pointerdown',down)
+  cv.addEventListener('pointermove',move)
+  addEventListener('pointerup',up)
+  cv.addEventListener('wheel',wheel,{passive:false})
   const loop=t=>{
-    const idle=t-immLast>2200
-    const tx=clamp(immTarget.x+(idle?Math.sin(t*.00055)*.55:0))
-    const ty=clamp(immTarget.y+(idle?Math.cos(t*.00043)*.4:0))
-    immCur.x+=(tx-immCur.x)*.07
-    immCur.y+=(ty-immCur.y)*.07
-    el.style.setProperty('--tx',immCur.x.toFixed(3))
-    el.style.setProperty('--ty',immCur.y.toFixed(3))
-    immRaf=requestAnimationFrame(loop)
+    fit()
+    const idle=!drag&&t-(st.last||0)>2600
+    if(idle)st.tYaw+=.0009
+    st.yaw+=(st.tYaw-st.yaw)*.12
+    st.pitch+=(st.tPitch-st.pitch)*.12
+    st.fov+=(st.tFov-st.fov)*.12
+    if(st.ready){
+      gl.uniform2f(uRot,st.yaw,st.pitch)
+      gl.uniform1f(uFov,st.fov)
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
+    }
+    st.raf=requestAnimationFrame(loop)
   }
-  immRaf=requestAnimationFrame(loop)
+  st.raf=requestAnimationFrame(loop)
 }
 // AR 实景讲解：相机实时画面 + 插画叠加 + 多点讲解 + 语音 + 合影
 let arHold=false,speaking=null,arTilt={x:0,y:0},arGyroBound=false
@@ -1378,10 +1437,7 @@ document.addEventListener('pointermove',e=>{
     for(const k of ['x','y'])R.cam[k]=Math.max(-limit,Math.min(limit,R.cam[k]))
     moveCamera(false)
   }
-  if(g.type==='scene'){
-    R.shift=Math.max(-innerWidth*.32,Math.min(innerWidth*.32,g.start+dx))
-    $('.immersion').style.setProperty('--shift',R.shift+'px')
-  }
+  if(g.type==='scene'){$('.immersion')?.style.setProperty('--shift',Math.max(-innerWidth*.32,Math.min(innerWidth*.32,g.start+dx))+'px')}
 })
 function endGesture(e){
   pointers.delete(e.pointerId)
