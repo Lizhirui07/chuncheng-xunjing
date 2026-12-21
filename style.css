@@ -380,6 +380,9 @@ textarea{min-height:155px;resize:vertical}
 .mark-location>div{flex:1}
 .mark-location>div svg{display:inline;vertical-align:text-bottom}
 .mark-location small{display:block}
+.loc-pick-map{position:relative;border-radius:16px;overflow:hidden;background:var(--pale);cursor:crosshair;touch-action:manipulation}
+.loc-pick-map img{display:block;width:100%;height:auto;pointer-events:none}
+.loc-pin{position:absolute;width:16px;height:16px;border-radius:50%;background:#c0392b;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.28);transform:translate(-50%,-50%)}
 .pics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pics>div,.pics>label,.pics>button{aspect-ratio:1;position:relative;border-radius:12px;overflow:hidden}
 .pics img{width:100%;height:100%;object-fit:cover}
