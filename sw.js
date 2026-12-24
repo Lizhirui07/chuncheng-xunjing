@@ -1,6 +1,6 @@
 'use strict'
 // 春城寻境 · 离线缓存。修改资源后请更新 VERSION，让旧缓存自动失效。
-const VERSION = 'v1.16.2'
+const VERSION = 'v1.17.0'
 const CACHE = 'chuncheng-xunjing-' + VERSION
 
 const SHELL = [
