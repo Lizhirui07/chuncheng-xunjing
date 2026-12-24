@@ -384,6 +384,8 @@ textarea{min-height:155px;resize:vertical}
 .place-input:focus{outline:2px solid #115d5340}
 .place-chips{display:flex;flex-wrap:wrap;gap:8px;max-height:168px;overflow:auto;margin:2px 0 4px}
 .place-chips button{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--pale);color:var(--green);font-size:13px;cursor:pointer}
+.share-box{padding:14px 16px;border-radius:16px;background:var(--pale);color:var(--ink);font-size:15px;line-height:1.6;margin:6px 0 10px}
+.share-box small{display:block;margin-top:6px;color:var(--muted);font-size:13px}
 .loc-pick-map{position:relative;border-radius:16px;overflow:hidden;background:var(--pale);cursor:crosshair;touch-action:manipulation}
 .loc-pick-map img{display:block;width:100%;height:auto;pointer-events:none}
 .loc-pin{position:absolute;width:16px;height:16px;border-radius:50%;background:#c0392b;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.28);transform:translate(-50%,-50%)}
