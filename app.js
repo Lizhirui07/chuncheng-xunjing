@@ -29,6 +29,19 @@ let account=load(storageKey+'.session')||uid()
 let db={...Trip.defaults(),...load(storageKey+'.'+account)}
 let R={type:'city',cam:{x:0,y:0,z:1}},stack=[],modal=null,month=localMonth(),timer=null,paused=false,toastTimer,loc=null,stream=null,scanSeq=0
 const save=()=>{try{localStorage.setItem(storageKey+'.session',JSON.stringify(account));localStorage.setItem(storageKey+'.'+account,JSON.stringify(db));return true}catch{toast('本机存储空间不足，请减少图片后重试');return false}}
+// 分享：把一条足迹打包进链接，拿到链接的人能直接看到（照片不上传，只分享文字与地点）
+const encShare=s=>{try{const bytes=new TextEncoder().encode(s);let bin='';for(const b of bytes)bin+=String.fromCharCode(b);return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}catch{return ''}}
+const decShare=s=>{try{const bin=atob(String(s).replace(/-/g,'+').replace(/_/g,'/'));const arr=Uint8Array.from(bin,c=>c.charCodeAt(0));return new TextDecoder().decode(arr)}catch{return ''}}
+const shareText=m=>(m.text||'').slice(0,280)
+function sharePayload(m){
+  return {t:shareText(m),p:(m.geo&&m.geo.name)||'',d:m.lockedAt||new Date().toISOString(),n:(db.profile&&db.profile.name)||'旅行者'}
+}
+function shareLink(m){
+  return location.origin+location.pathname+'?post='+encShare(JSON.stringify(sharePayload(m)))
+}
+function parseShare(v){
+  try{const o=JSON.parse(decShare(v));return o&&typeof o.t==='string'?o:null}catch{return null}
+}
 const chosen=()=>site(R.id),current=(s=chosen(),m=month)=>s.landscape[m-1]
 const favorite=(id,m=month)=>db.favorites.some(f=>f.id===id&&f.m===m)
 const heart=(s,m=month)=>ib('favorite:'+s.id+':'+m,'Heart',favorite(s.id,m)?'取消收藏':'收藏','round heart '+(favorite(s.id,m)?'loved':''))
@@ -436,6 +449,10 @@ function paintModal(){
       <p class="note">常用地点</p>
       <div class="place-chips" id="place-chips">${sites.map(s=>`<button type="button" data-place="${html(s.place||s.name)}">${html(s.place||s.name)}</button>`).join('')}</div>
       <div class="actions">${secondary('back','取消')}${primary('save-place','用这个地点','Check')}</div>`;break
+    case 'share':title='分享这条足迹';body=`<p>链接里只包含文字和地点，照片不会上传。</p>
+      <div class="share-box">${html((modal.text||'').slice(0,90)||'（无文字）')}${modal.place?'<small>'+html(modal.place)+'</small>':''}</div>
+      <div class="button-stack">${primary('share-system','用系统分享（微信、微博等）','Share2')}${secondary('share-weibo','直接打开微博分享','Share2')}${secondary('copy-share','复制分享链接','Link')}</div>`;break
+    case 'share-code':title='复制分享链接';body=`<p>浏览器没允许自动复制，请长按下面的链接后复制。</p><textarea id="share-code-text" class="code-area" readonly>${html(modal.link||'')}</textarea><div class="actions">${secondary('back','关闭')}</div>`;break
     case 'exit':title='保留这条标记吗？';body='<p>草稿仅保存在本机，下次可以继续编辑。</p><div class="button-stack">'+primary('keep','保存草稿','Save')+secondary('discard','放弃编辑')+btn('back','继续编辑','text-btn')+'</div>';break
     case 'draft':title='有一条未完成的标记';body='<p>'+stamp(db.draft.lockedAt)+' · '+html(db.draft.text.slice(0,45)||'图片标记')+'</p><div class="actions">'+secondary('new-mark','新建并替换')+primary('resume','继续编辑')+'</div>';break
     case 'delete':title='删除这条足迹？';body='<p>删除后将从地图和列表中移除，打卡与收藏不变。</p><div class="actions">'+secondary('back','取消')+primary('delete-entry','确认删除')+'</div>';break
@@ -846,7 +863,14 @@ function personalBody(){
     }
     case 'entry':{
       const m=marks.find(m=>m.id===R.markId)
-      return m?`<p>${stamp(m.lockedAt)}　·　仅自己可见</p>${markLocation(m)}<p class="journal">${html(m.text)}</p><div class="pics">${m.images.map((src,i)=>btn('view-mark:'+i,'<img src="'+src+'" alt="足迹照片">')).join('')}</div>${secondary('delete','删除足迹','Trash2')}`:'<p>该记录已删除</p>'
+      return m?`<p>${stamp(m.lockedAt)}　·　仅自己可见</p>${markLocation(m)}<p class="journal">${html(m.text)}</p><div class="pics">${m.images.map((src,i)=>btn('view-mark:'+i,'<img src="'+src+'" alt="足迹照片">')).join('')}</div>${secondary('share-entry','分享这条足迹','Share2')}${secondary('delete','删除足迹','Trash2')}`:'<p>该记录已删除</p>'
+    }
+    case 'shared':{
+      const p=R.post||{}
+      return `<h2>朋友分享的足迹</h2><p>${html(p.n||'旅行者')}　·　${stamp(p.d||Date.now())}</p>
+      ${p.p?`<div class="mark-location">${img('atlas')}<div>${icon('MapPin',18)}${html(p.p)}</div></div>`:''}
+      <p class="journal">${html(p.t||'')}</p>
+      <div class="button-stack">${primary('open-app','打开春城寻境','Compass')}${secondary('save-shared','存到我的足迹','Save')}</div>`
     }
     case 'favorites':return favorites.length?favorites.map(f=>{
       const s=site(f.id)
@@ -1224,6 +1248,45 @@ function act(key){
       break
     }
     case 'entry':go('entry',{markId:b});break
+    case 'share-entry':{
+      const m=db.marks.find(e=>e.id===R.markId)
+      if(!m){toast('这条足迹已删除');break}
+      openModal('share',{link:shareLink(m),text:shareText(m),place:(m.geo&&m.geo.name)||''})
+      break
+    }
+    case 'share-system':{
+      const link=(modal&&modal.link)||'',text=(modal&&modal.text)||''
+      if(navigator.share){navigator.share({title:'春城寻境 AR',text,url:link}).then(()=>dismiss()).catch(()=>{});break}
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(link).then(()=>{dismiss();toast('链接已复制，可粘贴给别人')}).catch(()=>openModal('share-code',{link}));break
+      }
+      openModal('share-code',{link});break
+    }
+    case 'share-weibo':{
+      const link=(modal&&modal.link)||'',text=(modal&&modal.text)||''
+      const u='https://service.weibo.com/share/share.php?url='+encodeURIComponent(link)+'&title='+encodeURIComponent(text+' #春城寻境#')
+      window.open(u,'_blank','noopener')
+      break
+    }
+    case 'copy-share':{
+      const link=(modal&&modal.link)||''
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(link).then(()=>{dismiss();toast('分享链接已复制')}).catch(()=>openModal('share-code',{link}))
+      }else openModal('share-code',{link})
+      break
+    }
+    case 'open-app':{
+      try{history.replaceState({app:true},'',location.pathname)}catch{}
+      stack=[];R={type:'city',cam:initialCam()};render();break
+    }
+    case 'save-shared':{
+      const p=R.post||{}
+      const entry={id:uid(),lockedAt:p.d||new Date().toISOString(),geo:p.p?{name:p.p,time:Date.now()}:null,text:p.t||'',images:[]}
+      const old=db.marks
+      db.marks=[entry,...old]
+      if(save())toast('已存到我的足迹');else db.marks=old
+      break
+    }
     case 'view-mark':openModal('view-image',{src:db.marks.find(m=>m.id===R.markId).images[j]});break
     case 'delete-entry':{
       const old=db.marks
@@ -1479,6 +1542,12 @@ if(arParam){
   else if(!arExplain(arParam)){toast('二维码内容无法识别');startCamera()}
 }else if(['me','footprints','favorites','album','achievements','settings','sync'].includes(viewParam)){
   go(viewParam)
+}
+const postParam=params.get('post')
+if(postParam){
+  const shared=parseShare(postParam)
+  if(shared){R={type:'shared',post:shared};render()}
+  else toast('分享链接已损坏，可让分享的人重新生成')
 }
 if(!arParam&&!load(storageKey+'.seen')){
   document.body.insertAdjacentHTML('beforeend',`<section class="guide">${img('brand','welcome','春城寻境')}<div>${mainMonths.map(m=>motif(m)).join('')}</div><p>拖动月份　·　点选景点　·　扫码听讲解</p>${btn('skip','跳过','secondary')}</section>`)
