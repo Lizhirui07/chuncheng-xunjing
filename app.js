@@ -132,8 +132,9 @@ addEventListener('popstate',()=>{
 addEventListener('keydown',e=>{if(e.key==='Escape')pop()})
 
 function footer(){
-  const my=['me','achievements','footprints','favorites','album','support','settings','routes','feedback','profile','achievement','entry','sync'].includes(R.type)
+  const my=['me','achievements','footprints','favorites','album','support','settings','routes','feedback','profile','achievement','entry','sync','auth'].includes(R.type)
   return `<nav aria-label="底部导航">
+  ${btn('moments',icon('Users',23)+'朋友圈',R.type==='moments'?'active':'')}
   ${btn('mark',icon('MapPinPlus',23)+'标记',R.type==='mark'?'active':'')}
   ${btn('home',icon('House',24)+'主页',inMap()?'active':'')}
   ${btn('me',icon('UserRound',23)+'我的',my?'active':'')}
@@ -833,10 +834,193 @@ function product(code){
   if(!raw){toast('请输入编号，例如 C01');return}
   if(!arExplain(raw))toast('未识别的编号，试试 C01')
 }
+// 云端账号与朋友圈（Supabase）：登录后所有人可见的动态时间线
+const CLOUD={url:'https://wusbknzzduarzkiswnvm.supabase.co',key:'sb_publishable_2dRSARWPsRaGAIIAkTtLBg_kA7Ii4vh'}
+const cloudKey=storageKey+'.cloud'
+let cloud=load(cloudKey)||null
+let wall={list:[],likes:[],comments:[],loading:false,error:''}
+const cloudOn=()=>!!(cloud&&cloud.access&&cloud.uid)
+const cloudNick=()=>cloud&&(cloud.nick||(cloud.email||'').split('@')[0])||'旅行者'
+function cloudStore(){try{if(cloud)localStorage.setItem(cloudKey,JSON.stringify(cloud));else localStorage.removeItem(cloudKey)}catch{}}
+async function cloudFetch(path,opt={},retry=true){
+  const headers={apikey:CLOUD.key,'Content-Type':'application/json',...(opt.headers||{})}
+  if(cloud&&cloud.access)headers.Authorization='Bearer '+cloud.access
+  const res=await fetch(CLOUD.url+path,{...opt,headers})
+  if(res.status===401&&retry&&cloud&&cloud.refresh){
+    if(await cloudRefresh())return cloudFetch(path,opt,false)
+  }
+  const text=await res.text()
+  let data=null
+  try{data=text?JSON.parse(text):null}catch{data=text}
+  if(!res.ok){
+    const msg=data&&(data.message||data.msg||data.error_description||data.error)
+    throw new Error(typeof msg==='string'?msg:'请求失败 '+res.status)
+  }
+  return data
+}
+async function cloudRefresh(){
+  try{
+    const r=await fetch(CLOUD.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:cloud.refresh})})
+    if(!r.ok)return false
+    const d=await r.json()
+    cloud={...cloud,access:d.access_token,refresh:d.refresh_token||cloud.refresh,uid:d.user&&d.user.id||cloud.uid}
+    cloudStore()
+    return true
+  }catch{return false}
+}
+async function cloudAuth(kind){
+  const email=($('#c-email')&&$('#c-email').value||'').trim()
+  const pass=$('#c-pass')&&$('#c-pass').value||''
+  const nick=($('#c-nick')&&$('#c-nick').value||'').trim()
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast('请输入有效邮箱');return}
+  if(pass.length<6){toast('密码至少 6 位');return}
+  R.busy=true;render()
+  try{
+    const up=kind==='up'
+    const res=await fetch(CLOUD.url+'/auth/v1/'+(up?'signup':'token?grant_type=password'),{
+      method:'POST',
+      headers:{apikey:CLOUD.key,'Content-Type':'application/json'},
+      body:JSON.stringify(up?{email,password:pass,data:{nickname:nick||email.split('@')[0]}}:{email,password:pass})
+    })
+    const d=await res.json().catch(()=>null)
+    if(!res.ok)throw new Error(d&&(d.msg||d.message||d.error_description)||'登录失败，请检查邮箱和密码')
+    if(!d.access_token)throw new Error('这个账号还需要邮箱验证，请查收邮件后再登录')
+    const u=d.user||{}
+    cloud={access:d.access_token,refresh:d.refresh_token,uid:u.id,email:u.email||email,nick:nick||(u.user_metadata&&u.user_metadata.nickname)||(u.email||email).split('@')[0]}
+    cloudStore()
+    try{await cloudFetch('/rest/v1/profiles',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:cloud.uid,nickname:cloud.nick})})}catch{ }
+    R.busy=false
+    toast(up?'注册成功，已登录':'已登录，欢迎回来')
+    stack=[];R={type:'moments',cam:initialCam()}
+    render();syncWall()
+  }catch(err){
+    R.busy=false;render()
+    toast('✕ '+(err.message||'网络异常'))
+  }
+}
+function cloudOut(){
+  cloud=null;cloudStore()
+  wall={list:[],likes:[],comments:[],loading:false,error:''}
+  toast('已退出登录')
+  render()
+}
+async function syncWall(){
+  if(wall.loading)return
+  wall.loading=true;wall.error=''
+  if(R.type==='moments'||R.type==='auth')render()
+  try{
+    const [list,likes,comments]=await Promise.all([
+      cloudFetch('/rest/v1/moments?select=*&order=created_at.desc&limit=60'),
+      cloudFetch('/rest/v1/moment_likes?select=moment_id,user_id'),
+      cloudFetch('/rest/v1/moment_comments?select=*&order=created_at.asc&limit=300')
+    ])
+    wall.list=list||[];wall.likes=likes||[];wall.comments=comments||[]
+  }catch(err){
+    wall.error=err.message||'网络异常'
+  }
+  wall.loading=false
+  if(R.type==='moments'||R.type==='auth')render()
+}
+async function publishMoment(){
+  if(!cloudOn()){go('auth',{mode:'in'});return}
+  const body=($('#m-body')&&$('#m-body').value||'').trim()
+  if(!body){toast('先写点内容再发布');return}
+  const place=($('#m-place')&&$('#m-place').value||'').trim()
+  const send=$('#m-send')
+  if(send){send.disabled=true;send.textContent='发布中…'}
+  try{
+    await cloudFetch('/rest/v1/moments',{
+      method:'POST',
+      headers:{Prefer:'return=representation'},
+      body:JSON.stringify({user_id:cloud.uid,nickname:cloudNick(),body,place,site:R.mSite||'',month:R.mSite?month:null})
+    })
+    R.mDraft='';R.mPlace='';R.mSite=''
+    toast('已发布，所有使用者都能看到')
+    render();syncWall()
+  }catch(err){
+    toast('发布失败：'+(err.message||'网络异常'))
+    render()
+  }
+}
+async function toggleLike(id){
+  if(!cloudOn()){go('auth',{mode:'in'});return}
+  const mine=wall.likes.some(l=>l.moment_id===id&&l.user_id===cloud.uid)
+  try{
+    if(mine)await cloudFetch('/rest/v1/moment_likes?moment_id=eq.'+id+'&user_id=eq.'+cloud.uid,{method:'DELETE',headers:{Prefer:'return=minimal'}})
+    else await cloudFetch('/rest/v1/moment_likes',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({moment_id:id,user_id:cloud.uid})})
+    wall.likes=mine?wall.likes.filter(l=>!(l.moment_id===id&&l.user_id===cloud.uid)):[...wall.likes,{moment_id:id,user_id:cloud.uid}]
+    render()
+  }catch(err){toast('操作失败：'+(err.message||'网络异常'))}
+}
+async function sendComment(id){
+  if(!cloudOn()){go('auth',{mode:'in'});return}
+  const el=$('#cm-'+id)
+  const body=(el&&el.value||'').trim()
+  if(!body){toast('写点评论再发');return}
+  try{
+    await cloudFetch('/rest/v1/moment_comments',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({moment_id:id,user_id:cloud.uid,nickname:cloudNick(),body})})
+    el.value=''
+    toast('评论已发布')
+    syncWall()
+  }catch(err){toast('评论失败：'+(err.message||'网络异常'))}
+}
+async function deleteMoment(id){
+  try{
+    await cloudFetch('/rest/v1/moments?id=eq.'+id,{method:'DELETE',headers:{Prefer:'return=minimal'}})
+    wall.list=wall.list.filter(m=>m.id!==id)
+    toast('已删除动态')
+    render()
+  }catch(err){toast('删除失败：'+(err.message||'网络异常'))}
+}
+function momentCard(m){
+  const likeN=wall.likes.filter(l=>l.moment_id===m.id).length
+  const liked=cloudOn()&&wall.likes.some(l=>l.moment_id===m.id&&l.user_id===cloud.uid)
+  const cm=wall.comments.filter(c=>c.moment_id===m.id)
+  const mine=cloudOn()&&m.user_id===cloud.uid
+  const s=m.site?site(m.site):null
+  return `<article class="moment">
+  <header><span class="mava">${html((m.nickname||'旅行者').slice(0,1))}</span><div><strong>${html(m.nickname||'旅行者')}</strong><small>${stamp(m.created_at)}${m.place?' · '+html(m.place):''}</small></div>${mine?btn('m-del:'+m.id,icon('Trash2',17),'round plain','删除这条动态'):''}</header>
+  <p class="mtext">${html(m.body).replace(/\n/g,'<br>')}</p>
+  ${s?`<div class="msite">${shotFor(s,'thumb')}<span>${html(s.name)} · ${m.month||'当'}月</span></div>`:''}
+  <div class="macts">${btn('m-like:'+m.id,`<span class="${liked?'loved':''}">${icon('Heart',18)}</span>赞${likeN?' '+likeN:''}`,'text-btn')}<small>评论 ${cm.length}</small></div>
+  ${cm.length?`<div class="mcms">${cm.map(c=>`<p><b>${html(c.nickname||'旅行者')}</b>${html(c.body)}</p>`).join('')}</div>`:''}
+  ${cloudOn()?`<div class="cbar"><input id="cm-${m.id}" maxlength="120" placeholder="写评论…">${btn('m-cm:'+m.id,icon('Send',17),'round plain','发送评论')}</div>`:`<p class="note">登录后可以点赞和评论</p>`}
+  </article>`
+}
+function momentsBody(){
+  if(!cloudOn())return `<div class="wall-intro">${icon('Users',46)}
+  <h2>朋友圈</h2>
+  <p>登录后可以发布你在昆明四季里的见闻，<b>所有使用这个软件的人都能看到</b>；也能看到别人发的动态。</p>
+  <div class="button-stack">${primary('auth-up','注册账号','UserPlus')}${secondary('auth-in','已有账号，去登录','LogIn')}</div>
+  <p class="note">账号只用于这个软件的朋友圈，不收集手机号。</p></div>`
+  const list=wall.list
+  return `<div class="compose">
+  <textarea id="m-body" maxlength="300" placeholder="此刻在昆明，想说点什么…">${html(R.mDraft||'')}</textarea>
+  <input id="m-place" maxlength="40" placeholder="地点（如 翠湖公园）" value="${html(R.mPlace||'')}">
+  <div class="chips">${sites.map(s=>btn('m-site:'+s.id,html(s.name),'chip '+(R.mSite===s.id?'on':''))).join('')}</div>
+  <div class="compose-row"><small>${html(cloudNick())} 发布 · ${R.mSite?html(site(R.mSite)?.name||''):'未选景点'}</small>${primary('m-send','发布','Send')}</div>
+  </div>
+  ${wall.loading?'<p class="note center">正在同步朋友圈…</p>':''}
+  ${wall.error?`<p class="note center errline">同步失败：${html(wall.error)}　${btn('wall-refresh','重试','text-btn')}</p>`:''}
+  ${list.length?list.map(momentCard).join(''):(wall.loading?'':'<p class="note center">还没有人发布，来发第一条吧。</p>')}`
+}
+function authBody(){
+  const up=R.mode==='up'
+  return `<div class="authbox">
+  <h2>${up?'注册账号':'登录'}</h2>
+  <p class="note">${up?'注册后即可发布和查看朋友圈':'登录后回到你的朋友圈'}</p>
+  <label>邮箱<input id="c-email" type="email" autocomplete="email" placeholder="you@example.com" value="${html(R.email||'')}"></label>
+  ${up?`<label>昵称<input id="c-nick" maxlength="16" placeholder="别人看到的名字" value="${html(db.profile.name||'')}"></label>`:''}
+  <label>密码<input id="c-pass" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="至少 6 位"></label>
+  ${primary(up?'cloud-up':'cloud-in',up?'注册并登录':'登录',up?'UserPlus':'LogIn')}
+  ${up?secondary('auth-in','已有账号，去登录','LogIn'):secondary('auth-up','还没有账号，去注册','UserPlus')}
+  <p class="note">内容存在云端，换手机登录同一账号也能看到自己的动态。</p>
+  </div>`
+}
 // 个人中心
 const myName=()=>db.profile.name||'旅行者'
 function personal(){
-  const titles={me:'我的',profile:'个人资料',achievements:'我的成就',achievement:chosen()?.name,footprints:'我的足迹',entry:'足迹详情',favorites:'我的收藏',album:'我的纪念册',support:'我的客服',feedback:'意见反馈',settings:'设置',routes:'我的路线',mark:'标记此刻',sync:'跨设备迁移',shared:'分享的足迹'}
+  const titles={me:'我的',profile:'个人资料',achievements:'我的成就',achievement:chosen()?.name,footprints:'我的足迹',entry:'足迹详情',favorites:'我的收藏',album:'我的纪念册',support:'我的客服',feedback:'意见反馈',settings:'设置',routes:'我的路线',mark:'标记此刻',sync:'跨设备迁移',shared:'分享的足迹',moments:'朋友圈',auth:'登录 / 注册'}
   const right=R.type==='me'?ib('settings','Settings','设置'):null
   return `${header(titles[R.type],right)}<div class="scroll"><section class="content compact">${personalBody()}</section></div>`
 }
@@ -848,7 +1032,11 @@ function personalBody(){
      ${btn('profile',profile.avatar?'<img src="'+profile.avatar+'" alt="">':motif(12),'avatar','编辑头像')}<div><h2>${html(profile.name||'旅行者')} ${ib('profile','Pencil','编辑个人资料','',16)}</h2><p>${html(profile.bio||'在昆明，收集四季的风景。')}</p></div>
      </div>
      ${btn('achievements','<small>我的成就　·　'+Trip.title(db)+'</small><h2>已解锁 '+total+'/20</h2><progress value="'+total+'" max="20"></progress>','profile-art')}
-     <div class="block">${[['achievements','我的成就','Award'],['footprints','我的足迹','Footprints'],['favorites','我的收藏','Heart'],['album','我的纪念册','BookOpen'],['routes','我的路线','Route'],['support','我的客服','Headset'],['settings','设置','Settings']].map(([a,n,i])=>row(a,n,'',tile(i))).join('')}</div><p class="note center">本机访客 · 演示数据</p>`
+     <div class="block">${[['moments','朋友圈','Users'],['achievements','我的成就','Award'],['footprints','我的足迹','Footprints'],['favorites','我的收藏','Heart'],['album','我的纪念册','BookOpen'],['routes','我的路线','Route'],['support','我的客服','Headset'],['settings','设置','Settings']].map(([a,n,i])=>row(a,n,'',tile(i))).join('')}</div>
+     <div class="block">${cloudOn()?row('cloud-account','已登录：'+cloudNick(),'点此退出登录',tile('UserCheck')):row('auth-in','登录 / 注册','登录后可使用朋友圈',tile('LogIn'))}</div>
+     <p class="note center">${cloudOn()?'足迹与收藏保存在本机，朋友圈内容存在云端':'本机访客 · 演示数据'}</p>`
+    case 'moments':return momentsBody()
+    case 'auth':return authBody()
     case 'profile':return `<div class="edit-form"><label class="avatar">${(R.avatar||profile.avatar)?'<img src="'+(R.avatar||profile.avatar)+'" alt="">':icon('Camera',35)}<input hidden type="file" id="avatar" accept="image/*"></label>
       <label>昵称<input id="nick" maxlength="20" value="${html(R.name??profile.name)}" placeholder="旅行者"></label><label>简介<textarea id="bio" maxlength="80" placeholder="写一句个人简介">${html(R.bio??profile.bio)}</textarea></label>${primary('save-profile','保存')}</div>`
     case 'mark':return markEditor()
@@ -1222,6 +1410,19 @@ function act(key){
     case 'ar-open-site':{const id=R.ar;closeAr();go('detail',{id});break}
     case 'install':installApp();break
     case 'download':location.href='./download.html';break
+    case 'moments':if(R.type!=='moments')go('moments');else render();syncWall();break
+    case 'auth-in':go('auth',{mode:'in'});break
+    case 'auth-up':go('auth',{mode:'up'});break
+    case 'cloud-in':cloudAuth('in');break
+    case 'cloud-up':cloudAuth('up');break
+    case 'cloud-account':toast('当前账号：'+cloudNick(),'cloud-out','退出登录');break
+    case 'cloud-out':cloudOut();break
+    case 'wall-refresh':syncWall();break
+    case 'm-send':R.mDraft=($('#m-body')&&$('#m-body').value)||'';R.mPlace=($('#m-place')&&$('#m-place').value)||'';publishMoment();break
+    case 'm-site':R.mDraft=($('#m-body')&&$('#m-body').value)||'';R.mPlace=($('#m-place')&&$('#m-place').value)||'';R.mSite=R.mSite===b?'':b;render();break
+    case 'm-like':toggleLike(b);break
+    case 'm-cm':sendComment(b);break
+    case 'm-del':deleteMoment(b);break
     case 'sync':go('sync');break
     case 'copy-code':copySyncCode();break
     case 'paste-code':openModal('sync-paste');break
