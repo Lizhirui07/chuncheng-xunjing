@@ -836,7 +836,7 @@ function product(code){
 // 个人中心
 const myName=()=>db.profile.name||'旅行者'
 function personal(){
-  const titles={me:'我的',profile:'个人资料',achievements:'我的成就',achievement:chosen()?.name,footprints:'我的足迹',entry:'足迹详情',favorites:'我的收藏',album:'我的纪念册',support:'我的客服',feedback:'意见反馈',settings:'设置',routes:'我的路线',mark:'标记此刻',sync:'跨设备迁移'}
+  const titles={me:'我的',profile:'个人资料',achievements:'我的成就',achievement:chosen()?.name,footprints:'我的足迹',entry:'足迹详情',favorites:'我的收藏',album:'我的纪念册',support:'我的客服',feedback:'意见反馈',settings:'设置',routes:'我的路线',mark:'标记此刻',sync:'跨设备迁移',shared:'分享的足迹'}
   const right=R.type==='me'?ib('settings','Settings','设置'):null
   return `${header(titles[R.type],right)}<div class="scroll"><section class="content compact">${personalBody()}</section></div>`
 }
