@@ -134,7 +134,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape')pop()})
 function footer(){
   const my=['me','achievements','footprints','favorites','album','support','settings','routes','feedback','profile','achievement','entry','sync','auth'].includes(R.type)
   return `<nav aria-label="底部导航">
-  ${btn('moments',icon('Users',23)+'朋友圈',R.type==='moments'?'active':'')}
+  ${btn('moments',icon('Users',23)+'足迹广场',R.type==='moments'?'active':'')}
   ${btn('mark',icon('MapPinPlus',23)+'标记',R.type==='mark'?'active':'')}
   ${btn('home',icon('House',24)+'主页',inMap()?'active':'')}
   ${btn('me',icon('UserRound',23)+'我的',my?'active':'')}
@@ -834,7 +834,7 @@ function product(code){
   if(!raw){toast('请输入编号，例如 C01');return}
   if(!arExplain(raw))toast('未识别的编号，试试 C01')
 }
-// 云端账号与朋友圈（Supabase）：登录后所有人可见的动态时间线
+// 云端账号与足迹广场（Supabase）：登录后所有人可见的动态时间线
 const CLOUD={url:'https://wusbknzzduarzkiswnvm.supabase.co',key:'sb_publishable_2dRSARWPsRaGAIIAkTtLBg_kA7Ii4vh'}
 const cloudKey=storageKey+'.cloud'
 let cloud=load(cloudKey)||null
@@ -989,10 +989,10 @@ function momentCard(m){
 }
 function momentsBody(){
   if(!cloudOn())return `<div class="wall-intro">${icon('Users',46)}
-  <h2>朋友圈</h2>
+  <h2>足迹广场</h2>
   <p>登录后可以发布你在昆明四季里的见闻，<b>所有使用这个软件的人都能看到</b>；也能看到别人发的动态。</p>
   <div class="button-stack">${primary('auth-up','注册账号','UserPlus')}${secondary('auth-in','已有账号，去登录','LogIn')}</div>
-  <p class="note">账号只用于这个软件的朋友圈，不收集手机号。</p></div>`
+  <p class="note">账号只用于这个软件的足迹广场，不收集手机号。</p></div>`
   const list=wall.list
   return `<div class="compose">
   <textarea id="m-body" maxlength="300" placeholder="此刻在昆明，想说点什么…">${html(R.mDraft||'')}</textarea>
@@ -1000,7 +1000,7 @@ function momentsBody(){
   <div class="chips">${sites.map(s=>btn('m-site:'+s.id,html(s.name),'chip '+(R.mSite===s.id?'on':''))).join('')}</div>
   <div class="compose-row"><small>${html(cloudNick())} 发布 · ${R.mSite?html(site(R.mSite)?.name||''):'未选景点'}</small>${primary('m-send','发布','Send')}</div>
   </div>
-  ${wall.loading?'<p class="note center">正在同步朋友圈…</p>':''}
+  ${wall.loading?'<p class="note center">正在同步足迹广场…</p>':''}
   ${wall.error?`<p class="note center errline">同步失败：${html(wall.error)}　${btn('wall-refresh','重试','text-btn')}</p>`:''}
   ${list.length?list.map(momentCard).join(''):(wall.loading?'':'<p class="note center">还没有人发布，来发第一条吧。</p>')}`
 }
@@ -1008,7 +1008,7 @@ function authBody(){
   const up=R.mode==='up'
   return `<div class="authbox">
   <h2>${up?'注册账号':'登录'}</h2>
-  <p class="note">${up?'注册后即可发布和查看朋友圈':'登录后回到你的朋友圈'}</p>
+  <p class="note">${up?'注册后即可发布和查看足迹广场':'登录后回到你的足迹广场'}</p>
   <label>邮箱<input id="c-email" type="email" autocomplete="email" placeholder="you@example.com" value="${html(R.email||'')}"></label>
   ${up?`<label>昵称<input id="c-nick" maxlength="16" placeholder="别人看到的名字" value="${html(db.profile.name||'')}"></label>`:''}
   <label>密码<input id="c-pass" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="至少 6 位"></label>
@@ -1020,7 +1020,7 @@ function authBody(){
 // 个人中心
 const myName=()=>db.profile.name||'旅行者'
 function personal(){
-  const titles={me:'我的',profile:'个人资料',achievements:'我的成就',achievement:chosen()?.name,footprints:'我的足迹',entry:'足迹详情',favorites:'我的收藏',album:'我的纪念册',support:'我的客服',feedback:'意见反馈',settings:'设置',routes:'我的路线',mark:'标记此刻',sync:'跨设备迁移',shared:'分享的足迹',moments:'朋友圈',auth:'登录 / 注册'}
+  const titles={me:'我的',profile:'个人资料',achievements:'我的成就',achievement:chosen()?.name,footprints:'我的足迹',entry:'足迹详情',favorites:'我的收藏',album:'我的纪念册',support:'我的客服',feedback:'意见反馈',settings:'设置',routes:'我的路线',mark:'标记此刻',sync:'跨设备迁移',shared:'分享的足迹',moments:'足迹广场',auth:'登录 / 注册'}
   const right=R.type==='me'?ib('settings','Settings','设置'):null
   return `${header(titles[R.type],right)}<div class="scroll"><section class="content compact">${personalBody()}</section></div>`
 }
@@ -1032,9 +1032,9 @@ function personalBody(){
      ${btn('profile',profile.avatar?'<img src="'+profile.avatar+'" alt="">':motif(12),'avatar','编辑头像')}<div><h2>${html(profile.name||'旅行者')} ${ib('profile','Pencil','编辑个人资料','',16)}</h2><p>${html(profile.bio||'在昆明，收集四季的风景。')}</p></div>
      </div>
      ${btn('achievements','<small>我的成就　·　'+Trip.title(db)+'</small><h2>已解锁 '+total+'/20</h2><progress value="'+total+'" max="20"></progress>','profile-art')}
-     <div class="block">${[['moments','朋友圈','Users'],['achievements','我的成就','Award'],['footprints','我的足迹','Footprints'],['favorites','我的收藏','Heart'],['album','我的纪念册','BookOpen'],['routes','我的路线','Route'],['support','我的客服','Headset'],['settings','设置','Settings']].map(([a,n,i])=>row(a,n,'',tile(i))).join('')}</div>
-     <div class="block">${cloudOn()?row('cloud-account','已登录：'+cloudNick(),'点此退出登录',tile('UserCheck')):row('auth-in','登录 / 注册','登录后可使用朋友圈',tile('LogIn'))}</div>
-     <p class="note center">${cloudOn()?'足迹与收藏保存在本机，朋友圈内容存在云端':'本机访客 · 演示数据'}</p>`
+     <div class="block">${[['moments','足迹广场','Users'],['achievements','我的成就','Award'],['footprints','我的足迹','Footprints'],['favorites','我的收藏','Heart'],['album','我的纪念册','BookOpen'],['routes','我的路线','Route'],['support','我的客服','Headset'],['settings','设置','Settings']].map(([a,n,i])=>row(a,n,'',tile(i))).join('')}</div>
+     <div class="block">${cloudOn()?row('cloud-account','已登录：'+cloudNick(),'点此退出登录',tile('UserCheck')):row('auth-in','登录 / 注册','登录后可使用足迹广场',tile('LogIn'))}</div>
+     <p class="note center">${cloudOn()?'足迹与收藏保存在本机，广场内容存在云端':'本机访客 · 演示数据'}</p>`
     case 'moments':return momentsBody()
     case 'auth':return authBody()
     case 'profile':return `<div class="edit-form"><label class="avatar">${(R.avatar||profile.avatar)?'<img src="'+(R.avatar||profile.avatar)+'" alt="">':icon('Camera',35)}<input hidden type="file" id="avatar" accept="image/*"></label>
