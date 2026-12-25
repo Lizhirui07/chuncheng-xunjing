@@ -964,6 +964,30 @@ async function sendComment(id){
     syncWall()
   }catch(err){toast('评论失败：'+(err.message||'网络异常'))}
 }
+async function submitFeedback(){
+  const form=R.form||{}
+  const body=($('#feedback')&&$('#feedback').value||'').trim()
+  const contact=($('#fb-contact')&&$('#fb-contact').value||'').trim()
+  if(body.length<4){toast('请把问题写清楚一点，至少 4 个字');return}
+  const send=$('[data-act="send-feedback"]')
+  if(send){send.disabled=true;send.textContent='提交中…'}
+  try{
+    await cloudFetch('/rest/v1/feedback',{
+      method:'POST',
+      headers:{Prefer:'return=minimal'},
+      body:JSON.stringify({category:form.category||'其他',body,contact,device:(navigator.userAgent||'').slice(0,180)})
+    })
+    db.feedback=null;save()
+    R.form={category:'功能建议',text:'',contact:'',images:[]}
+    toast('反馈已提交，感谢你的建议')
+    render()
+  }catch(err){
+    db.feedback={category:form.category||'其他',text:body,contact,images:[]}
+    save()
+    toast('提交失败，已存为本机草稿：'+(err.message||'网络异常'))
+    render()
+  }
+}
 async function deleteMoment(id){
   try{
     await cloudFetch('/rest/v1/moments?id=eq.'+id,{method:'DELETE',headers:{Prefer:'return=minimal'}})
@@ -1081,8 +1105,14 @@ function personalBody(){
     }
     case 'album':return album()
     case 'routes':return empty('多景点路线规划将在第二期开放','home','浏览地图','Route')
-    case 'support':return `<h3>常见问题</h3>${[['为什么不能实地打卡？','候选点位尚待核验。可进入园内点位体验本机模拟打卡。'],['怎样解锁拼图？','同一景区完成 5 个不同点位，就能解锁对应的收藏图和一块拼图。'],['更改月份会影响成就吗？','不会。足迹和到访仅记录实际时间。'],['足迹会公开吗？','不会。当前仅保存在此浏览器的本地存储中。']].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')}${primary('feedback','意见反馈','MessageSquareText')}`
-    case 'feedback':return `<div class="edit-form"><select id="category">${['功能问题','内容纠错','使用建议','其他'].map(t=>'<option '+(R.form.category===t?'selected':'')+'>'+t+'</option>').join('')}</select><textarea id="feedback" placeholder="请描述遇到的问题" maxlength="500">${html(R.form.text)}</textarea>${pictures(R.form,3)}<p class="note">反馈服务未接入，仅保存本机草稿。</p>${primary('save-feedback','保存反馈草稿','Save')}</div>`
+    case 'support':return `<h3>常见问题</h3>${[['为什么不能实地打卡？','候选点位尚待核验。可进入园内点位体验本机模拟打卡。'],['怎样解锁拼图？','同一景区完成 5 个不同点位，就能解锁对应的收藏图和一块拼图。'],['更改月份会影响成就吗？','不会。足迹和到访仅记录实际时间。'],['足迹会公开吗？','不会。足迹与照片只保存在本机；只有你在足迹广场主动发布的内容才对所有人可见。']].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')}${primary('feedback','意见反馈','MessageSquareText')}`
+    case 'feedback':return `<div class="edit-form">
+      <div class="chips">${['功能建议','内容纠错','使用问题','其他'].map(t=>btn('fb-cat:'+t,html(t),'chip '+(R.form.category===t?'on':''))).join('')}</div>
+      <label>问题或建议<textarea id="feedback" placeholder="请描述你遇到的问题，或希望增加的功能（最多 500 字）" maxlength="500">${html(R.form.text)}</textarea></label>
+      <label>联系方式（选填）<input id="fb-contact" maxlength="60" placeholder="微信 / QQ / 邮箱，方便回访" value="${html(R.form.contact||'')}"></label>
+      <p class="note">反馈直接发送到开发者后台，不公开显示；会附带设备信息用于定位问题。</p>
+      ${primary('send-feedback','提交反馈','Send')}
+    </div>`
     case 'settings':return `<div class="block">${installRow()}${toggleItem('motion','减少动效',!db.motion)}${row('locate','定位权限','仅用于地图定位',tile('LocateFixed'))}${row('camera-info','相机权限','只在扫码讲解时申请',tile('Camera'))}${row('howto','使用方法','扫码、地图与 AR 三步上手',tile('Info'))}${row('about','关于春城寻境','项目简介与素材说明',tile('Info'))}${row('sync','跨设备迁移','导出、导入或同步码',tile('RefreshCw'))}${row('privacy','隐私与数据','仅保存在此浏览器',tile('LockKeyhole'))}${row('cache','清理图片缓存','保留足迹、草稿与成就',tile('Trash2'))}${row('logout','退出访客会话','建议先导出备份',tile('LogOut'))}</div>`
     case 'sync':return `<h3>同步码</h3>
       <p>把收藏、足迹文字、打卡进度打包成一串代码。复制后发到另一台设备，粘贴即可接续；不含照片。</p>
@@ -1506,8 +1536,9 @@ function act(key){
       db.profile={name:$('#nick').value.trim(),bio:$('#bio').value.trim(),avatar:R.avatar||old.avatar}
       if(save())pop();else db.profile=old;break
     }
-    case 'feedback':go(a,{form:db.feedback||{category:'功能问题',text:'',images:[]}});break
-    case 'save-feedback':db.feedback=R.form;if(save())toast('已保存到本机草稿，未提交');break
+    case 'feedback':go(a,{form:db.feedback||{category:'功能建议',text:'',contact:'',images:[]}});break
+    case 'fb-cat':R.form.text=($('#feedback')&&$('#feedback').value)||R.form.text||'';R.form.contact=($('#fb-contact')&&$('#fb-contact').value)||R.form.contact||'';R.form.category=b;render();break
+    case 'send-feedback':submitFeedback();break
     case 'motion':db.motion=!db.motion;save();render();break
     case 'camera-info':info('相机权限','仅在扫码讲解时使用，离开页面立即停止。可在浏览器的网站设置中随时撤销。');break
     case 'privacy':info('隐私与数据','收藏、足迹与打卡进度仅保存在当前浏览器。跨设备迁移需要手动复制同步码或导出数据文件，本应用不上传任何内容。');break
